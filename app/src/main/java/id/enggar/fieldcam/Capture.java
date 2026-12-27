@@ -13,7 +13,15 @@ import android.view.Surface;
 import java.util.*;
 
 public class Capture extends Service {
-  static volatile boolean active, mic, hd;
+  static volatile boolean active, mic, hd, front;
+  static volatile long folderSpace = -1;
+  Uri tree;
+  ParcelFileDescriptor volume;
+
+  String lens() {
+    return front ? "Depan" : "Belakang";
+  }
+
   static volatile long since;
   static volatile int count;
   static volatile String message = "Siap merekam";
@@ -48,9 +56,19 @@ public class Capture extends Service {
   boolean saveError;
   static final String PREFS = "session";
 
-  static String guard(Context c) {
+  String guard(Context c) {
+    long space = free();
+    if (tree != null) {
+      try {
+        if (!Destination.allowed(c, tree)) return "Izin folder hilang. Pilih ulang folder.";
+        space = volume == null ? Long.MAX_VALUE : Destination.available(volume);
+        if (volume != null) folderSpace = space;
+      } catch (Exception e) {
+        return "Penyimpanan tidak tersedia. Pilih ulang folder.";
+      }
+    }
     return Policy.guard(
-        visible(c), free(), c.getSystemService(PowerManager.class).getCurrentThermalStatus());
+        visible(c), space, c.getSystemService(PowerManager.class).getCurrentThermalStatus());
   }
 
   boolean recording, finished;
@@ -106,6 +124,9 @@ public class Capture extends Service {
       return START_NOT_STICKY;
     }
     if (active) return START_NOT_STICKY;
+    tree = Destination.load(this);
+    folderSpace = -1;
+    front = i.getBooleanExtra("front", false);
     mic = i.getBooleanExtra("audio", false);
     hd = i.getBooleanExtra("hd", false);
     count = 0;
@@ -138,7 +159,10 @@ public class Capture extends Service {
       CameraManager manager = getSystemService(CameraManager.class);
       for (String id : manager.getCameraIdList()) {
         CameraCharacteristics c = manager.getCameraCharacteristics(id);
-        if (!Integer.valueOf(CameraCharacteristics.LENS_FACING_BACK)
+        if (!Integer.valueOf(
+                front
+                    ? CameraCharacteristics.LENS_FACING_FRONT
+                    : CameraCharacteristics.LENS_FACING_BACK)
             .equals(c.get(CameraCharacteristics.LENS_FACING))) continue;
         List<Size> options =
             Arrays.asList(
@@ -152,7 +176,8 @@ public class Capture extends Service {
         }
         if (size == null) continue;
         actualHeight = size.getHeight();
-        orientation = Policy.rotation(c.get(CameraCharacteristics.SENSOR_ORIENTATION), rotation);
+        orientation =
+            Policy.rotation(c.get(CameraCharacteristics.SENSOR_ORIENTATION), rotation, front);
         manager.openCamera(
             id,
             new CameraDevice.StateCallback() {
@@ -181,7 +206,7 @@ public class Capture extends Service {
       }
     } catch (Exception ignored) {
     }
-    end("Kamera belakang tidak tersedia");
+    end(front ? "Kamera depan tidak tersedia" : "Kamera belakang tidak tersedia");
   }
 
   Runnable check =
@@ -202,9 +227,11 @@ public class Capture extends Service {
       };
 
   Uri createItem() throws Exception {
+    String name = "FieldCam_" + System.currentTimeMillis() + "_" + (count + 1) + ".mp4";
+    if (tree != null) return Destination.create(getContentResolver(), tree, name);
     ContentValues v = new ContentValues();
     v.put("relative_path", "Movies/FieldCam");
-    v.put("_display_name", "FieldCam_" + System.currentTimeMillis() + "_" + (count + 1) + ".mp4");
+    v.put("_display_name", name);
     v.put("mime_type", "video/mp4");
     v.put("is_pending", 1);
     Uri result = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
@@ -267,6 +294,15 @@ public class Capture extends Service {
       }
       r.setOrientationHint(orientation);
       try (ParcelFileDescriptor fd = getContentResolver().openFileDescriptor(item, "rw")) {
+        if (tree != null) {
+          // Keep a duplicate of the first file for free-space checks on this volume.
+          volume = ParcelFileDescriptor.dup(fd.getFileDescriptor());
+          folderSpace = Destination.available(volume);
+          if (folderSpace <= Policy.RESERVE) {
+            end("Ruang folder tidak cukup");
+            return;
+          }
+        }
         r.setOutputFile(fd.getFileDescriptor());
         r.prepare();
       }
@@ -287,7 +323,7 @@ public class Capture extends Service {
                 r.start();
                 recording = true;
                 if (since == 0) since = SystemClock.elapsedRealtime();
-                message = "● Merekam   •   " + size.getHeight() + "p";
+                message = "● Merekam • " + lens() + " • " + size.getHeight() + "p";
                 getSystemService(NotificationManager.class).notify(7, notice());
                 getSharedPreferences(PREFS, 0).edit().putBoolean("inProgress", true).apply();
               } catch (Exception e) {
@@ -302,18 +338,23 @@ public class Capture extends Service {
           },
           worker);
     } catch (Exception e) {
-      end("Gagal menyiapkan klip. Periksa izin dan ruang.");
+      end(
+          tree == null
+              ? "Gagal menyiapkan klip. Periksa izin dan ruang."
+              : "Tidak dapat merekam ke folder ini. Pilih ulang folder atau cek ruang.");
     }
   }
 
   void publish(Uri u) {
     if (u == null) return;
     try {
-      ContentValues values = new ContentValues();
-      values.put("is_pending", 0);
-      if (getContentResolver().update(u, values, null, null) != 1) {
-        saveError = true;
-        return;
+      if (tree == null) {
+        ContentValues values = new ContentValues();
+        values.put("is_pending", 0);
+        if (getContentResolver().update(u, values, null, null) != 1) {
+          saveError = true;
+          return;
+        }
       }
       latest = u;
       count++;
@@ -333,7 +374,9 @@ public class Capture extends Service {
         length = fd.getStatSize();
       }
       if (length == 0) {
-        getContentResolver().delete(u, null, null);
+        if (tree != null)
+          android.provider.DocumentsContract.deleteDocument(getContentResolver(), u);
+        else getContentResolver().delete(u, null, null);
         return;
       }
       android.media.MediaMetadataRetriever probe = new android.media.MediaMetadataRetriever();
@@ -387,6 +430,11 @@ public class Capture extends Service {
     if (camera != null)
       try {
         camera.close();
+      } catch (Exception ignored) {
+      }
+    if (volume != null)
+      try {
+        volume.close();
       } catch (Exception ignored) {
       }
     int before = count;

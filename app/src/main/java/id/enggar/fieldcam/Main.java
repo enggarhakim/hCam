@@ -14,7 +14,10 @@ public class Main extends Activity {
   LinearLayout panel;
   TextView status, time, info;
   Button action, play;
-  Switch sound, full;
+  Switch sound, full, front;
+  Button folder;
+  TextView destination;
+  static final int PICK = 45;
   Handler clock = new Handler(Looper.getMainLooper());
   static final int WHITE = 0xffeff5fa, GREEN = 0xff61e9bc, GRAY = 0xffafc2cf;
 
@@ -53,7 +56,7 @@ public class Main extends Activity {
     Capture.channel(this);
     SharedPreferences prefs = getSharedPreferences(Capture.PREFS, 0);
     if (!Capture.active && prefs.getBoolean("inProgress", false)) {
-      Capture.message = "Sesi terputus • Periksa galeri";
+      Capture.message = "Sesi terputus • Periksa folder video";
       prefs.edit().putBoolean("inProgress", false).apply();
     }
     String latest = prefs.getString("latest", null);
@@ -74,15 +77,25 @@ public class Main extends Activity {
           return i;
         });
     add(new TextView(this), "FieldCam", 31, WHITE, 0);
-    add(new TextView(this), "BODY CAMERA     /     LENSA BELAKANG", 12, GRAY, 6);
+    add(new TextView(this), "BODY CAMERA     /     1.0.0 RC2", 12, GRAY, 6);
     status = add(new TextView(this), "", 16, GREEN, 30);
     time = add(new TextView(this), "00:00:00", 46, WHITE, 2);
     time.setTypeface(android.graphics.Typeface.MONOSPACE);
     info = add(new TextView(this), "", 14, GRAY, 6);
-    full = add(new Switch(this), "Full HD 1080p", 17, WHITE, 24);
-    sound = add(new Switch(this), "Rekam suara", 17, WHITE, 18);
+    front = add(new Switch(this), "Kamera belakang", 17, WHITE, 16);
+    front.setOnCheckedChangeListener(
+        (v, on) -> {
+          front.setText(on ? "Kamera depan" : "Kamera belakang");
+          prefs.edit().putBoolean("front", on).apply();
+        });
+    front.setChecked(prefs.getBoolean("front", false));
+    full = add(new Switch(this), "Full HD 1080p", 17, WHITE, 12);
+    sound = add(new Switch(this), "Rekam suara", 17, WHITE, 12);
     full.setChecked(prefs.getBoolean("hd", false));
     full.setOnCheckedChangeListener((v, on) -> prefs.edit().putBoolean("hd", on).apply());
+    destination = add(new TextView(this), "", 15, GREEN, 16);
+    folder = button("Pilih folder video", v -> chooseFolder());
+    showFolder();
     action =
         button(
             "Mulai merekam",
@@ -110,7 +123,7 @@ public class Main extends Activity {
                         .setDataAndType(uri, "video/mp4")
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
               } catch (Exception e) {
-                Toast.makeText(this, "Buka Movies/FieldCam melalui Galeri", Toast.LENGTH_LONG)
+                Toast.makeText(this, "Periksa klip di folder penyimpanan", Toast.LENGTH_LONG)
                     .show();
               }
             });
@@ -128,12 +141,59 @@ public class Main extends Activity {
         14,
         GRAY,
         10);
-    add(
-        new TextView(this),
-        "Galeri  /  Movies  /  FieldCam\nMP4 • Durasi klip bervariasi • Tanpa enkripsi",
-        14,
-        GRAY,
-        20);
+    add(new TextView(this), "MP4 • Durasi klip bervariasi • Tanpa enkripsi", 14, GRAY, 20);
+  }
+
+  void showFolder() {
+    destination.setText("Simpan di  •  " + Destination.label(Destination.load(this)));
+  }
+
+  void chooseFolder() {
+    if (Capture.active) return;
+    new AlertDialog.Builder(this)
+        .setTitle("Lokasi video baru")
+        .setItems(
+            new String[] {"Pilih folder di perangkat atau kartu SD", "Kembali ke Movies/FieldCam"},
+            (d, index) -> {
+              if (Capture.active) return;
+              if (index == 1) {
+                updateFolder(null);
+                return;
+              }
+              try {
+                Intent picker =
+                    new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                        .putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                        .addFlags(
+                            Destination.RW
+                                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+                startActivityForResult(picker, PICK);
+              } catch (ActivityNotFoundException e) {
+                Capture.message = "Pemilih folder tidak tersedia";
+              }
+            })
+        .setNegativeButton("Batal", null)
+        .show();
+  }
+
+  protected void onActivityResult(int request, int result, Intent data) {
+    super.onActivityResult(request, result, data);
+    if (request == PICK
+        && result == RESULT_OK
+        && data != null
+        && data.getData() != null
+        && !Capture.active) updateFolder(data.getData());
+  }
+
+  void updateFolder(Uri uri) {
+    try {
+      Destination.choose(this, uri);
+      showFolder();
+      Capture.message = "Folder siap untuk rekaman baru";
+    } catch (Exception e) {
+      Capture.message = "Pilih folder lokal atau kartu SD dan izinkan akses.";
+    }
   }
 
   void settings(Intent intent) {
@@ -166,6 +226,7 @@ public class Main extends Activity {
       startForegroundService(
           new Intent(this, Capture.class)
               .putExtra("audio", sound.isChecked())
+              .putExtra("front", front.isChecked())
               .putExtra("hd", full.isChecked())
               .putExtra("rotation", getWindowManager().getDefaultDisplay().getRotation()));
     } catch (Exception e) {
@@ -188,6 +249,9 @@ public class Main extends Activity {
         public void run() {
           boolean live = Capture.active;
           play.setVisibility(!live && Capture.latest != null ? View.VISIBLE : View.GONE);
+          front.setEnabled(!live);
+          folder.setEnabled(!live);
+          if (live) front.setChecked(Capture.front);
           sound.setEnabled(!live);
           full.setEnabled(!live);
           if (live) {
@@ -201,21 +265,27 @@ public class Main extends Activity {
                   ? (SystemClock.elapsedRealtime() - Capture.since) / 1000
                   : Capture.lastDuration / 1000;
           time.setText(String.format(Locale.US, "%02d:%02d:%02d", t / 3600, t / 60 % 60, t % 60));
-          long free = Capture.free();
+          long free =
+              Destination.load(Main.this) == null
+                  ? Capture.free()
+                  : (live ? Capture.folderSpace : -1);
           int h =
               live && Capture.actualHeight > 0
                   ? Capture.actualHeight
                   : (full.isChecked() ? 1080 : 720);
           long minutes = Policy.minutes(free, h, sound.isChecked());
-          info.setText(
-              String.format(
-                  Locale.US,
-                  "%.1f GB kosong   •   %d klip tersimpan\n"
-                      + "Perkiraan kapasitas video   %d jam %02d menit",
-                  free / 1e9,
-                  Capture.count,
-                  minutes / 60,
-                  minutes % 60));
+          if (free < 0)
+            info.setText(Capture.count + " klip tersimpan • Ruang diperiksa saat mulai");
+          else
+            info.setText(
+                String.format(
+                    Locale.US,
+                    "%.1f GB kosong   •   %d klip tersimpan\n"
+                        + "Perkiraan kapasitas video   %d jam %02d menit",
+                    free / 1e9,
+                    Capture.count,
+                    minutes / 60,
+                    minutes % 60));
           if (!Boolean.valueOf(live).equals(action.getTag())) {
             action.setTag(live);
             action.setText(live ? "Berhenti" : "Mulai merekam");

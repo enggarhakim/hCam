@@ -16,8 +16,8 @@ final class Policy {
     return Math.max(0L, bytes - RESERVE) / ((rate(height) + (audio ? 96000 : 0)) * 60L / 8);
   }
 
-  static int rotation(int sensor, int display) {
-    return (sensor - 90 * display + 360) % 360;
+  static int rotation(int sensor, int display, boolean front) {
+    return (sensor + (front ? 90 : -90) * display + 360) % 360;
   }
 
   static String guard(boolean visible, long bytes, int thermal) {
