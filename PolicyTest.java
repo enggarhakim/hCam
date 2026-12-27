@@ -24,8 +24,10 @@ public final class PolicyTest {
     check(Policy.guard(true, 900_000_000L, 4) != null);
     check(Policy.guard(true, 900_000_000L, 6) != null);
     for (int i = 0; i < 4; i++) {
-      check(Policy.rotation(90, i) == new int[] {90, 0, 270, 180}[i]);
-      check(Policy.rotation(270, i) == new int[] {270, 180, 90, 0}[i]);
+      check(Policy.rotation(90, i, false) == new int[] {90, 0, 270, 180}[i]);
+      check(Policy.rotation(270, i, false) == new int[] {270, 180, 90, 0}[i]);
+      check(Policy.rotation(270, i, true) == new int[] {270, 0, 90, 180}[i]);
+      check(Policy.rotation(90, i, true) == new int[] {90, 180, 270, 0}[i]);
     }
     System.out.println(checks + " checks passed");
   }
