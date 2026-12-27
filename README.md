@@ -1,8 +1,12 @@
-# FieldCam • Android 10+
+# TimeCam • Android 10+
 
 Body camera ringan untuk perekaman dengan persetujuan. Java, Camera2, MediaRecorder, tanpa izin internet dan tanpa dependensi aplikasi pihak ketiga.
 
-**[Unduh APK dari Releases](https://github.com/enggarhakim/FieldCam/releases)** · Pilih versi 1.0.0-rc3 untuk pengujian. APK dan ZIP 0.1.0 di direktori utama merupakan arsip versi pertama. Seluruh APK menggunakan sertifikat uji yang sama. Validasi fisik iQOO dan OPPO masih diperlukan.
+**[Unduh APK dari Releases](https://github.com/enggarhakim/FieldCam/releases)** · Pilih versi 1.0.0-rc4 untuk pengujian. APK dan ZIP 0.1.0 di direktori utama merupakan arsip versi pertama. Seluruh APK menggunakan sertifikat uji yang sama. Validasi fisik iQOO dan OPPO masih diperlukan.
+
+## TimeCam 1.0.0-rc4
+
+FieldCam kini bernama TimeCam. Ikon kamera dengan jarum jam, nama di layar utama dan judul notifikasi diperbarui. Nama berkas baru diawali `TimeCam_`. Paket `id.enggar.fieldcam`, folder bawaan `Movies/FieldCam` dan pilihan folder sebelumnya dipertahankan. Video lama tidak dipindahkan. Mekanisme perekaman tetap sama dengan RC3.
 
 ## Mulai merekam
 
