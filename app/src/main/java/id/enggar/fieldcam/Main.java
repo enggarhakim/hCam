@@ -59,6 +59,10 @@ public class Main extends Activity {
       Capture.message = "Sesi terputus • Periksa folder video";
       prefs.edit().putBoolean("inProgress", false).apply();
     }
+    if (!Capture.active && !Destination.internal(Destination.load(this))) {
+      Destination.choose(this, null);
+      Capture.message = "Lokasi diubah ke internal • Movies/FieldCam";
+    }
     String latest = prefs.getString("latest", null);
     if (latest != null && Capture.latest == null) Capture.latest = Uri.parse(latest);
     ScrollView page = new ScrollView(this);
@@ -77,7 +81,7 @@ public class Main extends Activity {
           return i;
         });
     add(new TextView(this), "FieldCam", 31, WHITE, 0);
-    add(new TextView(this), "BODY CAMERA     /     1.0.0 RC2", 12, GRAY, 6);
+    add(new TextView(this), "BODY CAMERA     /     1.0.0 RC3", 12, GRAY, 6);
     status = add(new TextView(this), "", 16, GREEN, 30);
     time = add(new TextView(this), "00:00:00", 46, WHITE, 2);
     time.setTypeface(android.graphics.Typeface.MONOSPACE);
@@ -153,7 +157,7 @@ public class Main extends Activity {
     new AlertDialog.Builder(this)
         .setTitle("Lokasi video baru")
         .setItems(
-            new String[] {"Pilih folder di perangkat atau kartu SD", "Kembali ke Movies/FieldCam"},
+            new String[] {"Pilih subfolder di memori internal", "Kembali ke Movies/FieldCam"},
             (d, index) -> {
               if (Capture.active) return;
               if (index == 1) {
@@ -192,7 +196,7 @@ public class Main extends Activity {
       showFolder();
       Capture.message = "Folder siap untuk rekaman baru";
     } catch (Exception e) {
-      Capture.message = "Pilih folder lokal atau kartu SD dan izinkan akses.";
+      Capture.message = "Pilih subfolder internal dan izinkan akses.";
     }
   }
 
@@ -265,27 +269,21 @@ public class Main extends Activity {
                   ? (SystemClock.elapsedRealtime() - Capture.since) / 1000
                   : Capture.lastDuration / 1000;
           time.setText(String.format(Locale.US, "%02d:%02d:%02d", t / 3600, t / 60 % 60, t % 60));
-          long free =
-              Destination.load(Main.this) == null
-                  ? Capture.free()
-                  : (live ? Capture.folderSpace : -1);
+          long free = Capture.free();
           int h =
               live && Capture.actualHeight > 0
                   ? Capture.actualHeight
                   : (full.isChecked() ? 1080 : 720);
           long minutes = Policy.minutes(free, h, sound.isChecked());
-          if (free < 0)
-            info.setText(Capture.count + " klip tersimpan • Ruang diperiksa saat mulai");
-          else
-            info.setText(
-                String.format(
-                    Locale.US,
-                    "%.1f GB kosong   •   %d klip tersimpan\n"
-                        + "Perkiraan kapasitas video   %d jam %02d menit",
-                    free / 1e9,
-                    Capture.count,
-                    minutes / 60,
-                    minutes % 60));
+          info.setText(
+              String.format(
+                  Locale.US,
+                  "%.1f GB kosong   •   %d klip tersimpan\n"
+                      + "Perkiraan kapasitas video   %d jam %02d menit",
+                  free / 1e9,
+                  Capture.count,
+                  minutes / 60,
+                  minutes % 60));
           if (!Boolean.valueOf(live).equals(action.getTag())) {
             action.setTag(live);
             action.setText(live ? "Berhenti" : "Mulai merekam");

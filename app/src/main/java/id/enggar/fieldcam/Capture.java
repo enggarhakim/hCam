@@ -14,9 +14,11 @@ import java.util.*;
 
 public class Capture extends Service {
   static volatile boolean active, mic, hd, front;
-  static volatile long folderSpace = -1;
+
   Uri tree;
-  ParcelFileDescriptor volume;
+  volatile boolean stopRequested;
+  boolean queued;
+  final Set<Uri> pendingGallery = new LinkedHashSet<>();
 
   String lens() {
     return front ? "Depan" : "Belakang";
@@ -57,16 +59,15 @@ public class Capture extends Service {
   static final String PREFS = "session";
 
   String guard(Context c) {
-    long space = free();
+    if (!Destination.internal(tree)) return "Pilih folder internal";
     if (tree != null) {
       try {
         if (!Destination.allowed(c, tree)) return "Izin folder hilang. Pilih ulang folder.";
-        space = volume == null ? Long.MAX_VALUE : Destination.available(volume);
-        if (volume != null) folderSpace = space;
       } catch (Exception e) {
-        return "Penyimpanan tidak tersedia. Pilih ulang folder.";
+        return "Folder tidak tersedia";
       }
     }
+    long space = free();
     return Policy.guard(
         visible(c), space, c.getSystemService(PowerManager.class).getCurrentThermalStatus());
   }
@@ -120,12 +121,13 @@ public class Capture extends Service {
 
   public int onStartCommand(Intent i, int flags, int id) {
     if (i == null || "STOP".equals(i.getAction())) {
+      stopRequested = true;
       worker.post(() -> end("Sesi selesai"));
       return START_NOT_STICKY;
     }
     if (active) return START_NOT_STICKY;
     tree = Destination.load(this);
-    folderSpace = -1;
+
     front = i.getBooleanExtra("front", false);
     mic = i.getBooleanExtra("audio", false);
     hd = i.getBooleanExtra("hd", false);
@@ -234,40 +236,69 @@ public class Capture extends Service {
     v.put("_display_name", name);
     v.put("mime_type", "video/mp4");
     v.put("is_pending", 1);
-    Uri result = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
+    Uri result =
+        getContentResolver()
+            .insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
     if (result == null) throw new java.io.IOException("MediaStore");
     return result;
   }
 
-  // Callbacks run on the recorder's creating looper, shared with stop requests.
-  void onInfo(MediaRecorder r, int what, int extra) {
-    if (finished || r != recorder) return;
+  // Only queue while this exact file and recorder are still active.
+  void prepareNext(MediaRecorder r, Uri current, int failures) {
+    if (finished || stopRequested || r != recorder || !recording || queued || !current.equals(item))
+      return;
     try {
-      if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_APPROACHING && next == null) {
-        next = createItem();
-        try (ParcelFileDescriptor fd = getContentResolver().openFileDescriptor(next, "rw")) {
-          r.setNextOutputFile(fd.getFileDescriptor());
-        }
-      } else if (what == MediaRecorder.MEDIA_RECORDER_INFO_NEXT_OUTPUT_FILE_STARTED) {
-        if (next == null) {
-          end("Pergantian klip gagal");
-          return;
-        }
-        Uri previous = item;
-        item = next;
-        next = null;
-        publish(previous);
-        if (saveError) end("Klip sebelumnya gagal disimpan");
-      } else if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED) {
-        end("Batas klip tercapai");
+      if (next == null) next = createItem();
+      try (ParcelFileDescriptor fd = getContentResolver().openFileDescriptor(next, "rw")) {
+        r.setNextOutputFile(fd.getFileDescriptor());
+        queued = true;
       }
     } catch (Exception e) {
-      end("Gagal menyiapkan klip lanjutan");
+      long delay = Policy.retryDelay(failures + 1);
+      if (!queued && delay > 0)
+        worker.postDelayed(() -> prepareNext(r, current, failures + 1), delay);
+      // Keep writing the current clip. A hard limit is handled below.
+    }
+  }
+
+  void onInfo(MediaRecorder r, int what, int extra) {
+    if (finished || r != recorder || !recording) return;
+    if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_APPROACHING) {
+      prepareNext(r, item, 0);
+    } else if (what == MediaRecorder.MEDIA_RECORDER_INFO_NEXT_OUTPUT_FILE_STARTED) {
+      if (next == null) {
+        end("Pergantian klip gagal");
+        return;
+      }
+      Uri previous = item;
+      item = next;
+      next = null;
+      queued = false;
+      publish(previous);
+    } else if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED) {
+      // Some devices stop at the size limit despite the queued output.
+      // Only continue a user-started session with a valid completed file.
+      message = "Mengganti klip…";
+      int before = count;
+      closeWriter();
+      String issue = guard(this);
+      if (!Policy.continueClip(stopRequested, camera != null, count > before, issue)) {
+        end(stopRequested ? "Sesi selesai" : issue != null ? issue : "Periksa klip terakhir");
+        return;
+      }
+      opening = SystemClock.elapsedRealtime();
+      worker.post(
+          () -> {
+            if (finished || stopRequested) return;
+            String problem = guard(this);
+            if (problem == null) clip();
+            else end(problem);
+          });
     }
   }
 
   void clip() {
-    if (finished) return;
+    if (finished || stopRequested) return;
     try {
       item = createItem();
       MediaRecorder r = new MediaRecorder();
@@ -294,15 +325,6 @@ public class Capture extends Service {
       }
       r.setOrientationHint(orientation);
       try (ParcelFileDescriptor fd = getContentResolver().openFileDescriptor(item, "rw")) {
-        if (tree != null) {
-          // Keep a duplicate of the first file for free-space checks on this volume.
-          volume = ParcelFileDescriptor.dup(fd.getFileDescriptor());
-          folderSpace = Destination.available(volume);
-          if (folderSpace <= Policy.RESERVE) {
-            end("Ruang folder tidak cukup");
-            return;
-          }
-        }
         r.setOutputFile(fd.getFileDescriptor());
         r.prepare();
       }
@@ -313,7 +335,7 @@ public class Capture extends Service {
           Collections.singletonList(target),
           new CameraCaptureSession.StateCallback() {
             public void onConfigured(CameraCaptureSession s) {
-              if (finished || recorder != r) {
+              if (finished || stopRequested || recorder != r) {
                 s.close();
                 return;
               }
@@ -333,7 +355,7 @@ public class Capture extends Service {
 
             public void onConfigureFailed(CameraCaptureSession s) {
               s.close();
-              end("Konfigurasi kamera gagal");
+              if (recorder == r) end("Konfigurasi kamera gagal");
             }
           },
           worker);
@@ -347,21 +369,35 @@ public class Capture extends Service {
 
   void publish(Uri u) {
     if (u == null) return;
-    try {
-      if (tree == null) {
-        ContentValues values = new ContentValues();
-        values.put("is_pending", 0);
-        if (getContentResolver().update(u, values, null, null) != 1) {
-          saveError = true;
-          return;
-        }
-      }
-      latest = u;
-      count++;
-      getSharedPreferences(PREFS, 0).edit().putString("latest", u.toString()).apply();
-    } catch (Exception e) {
-      saveError = true;
+    latest = u;
+    count++;
+    getSharedPreferences(PREFS, 0).edit().putString("latest", u.toString()).apply();
+    if (tree == null && !showInGallery(u)) {
+      pendingGallery.add(u);
+      retryGallery(u, 1);
     }
+  }
+
+  boolean showInGallery(Uri u) {
+    try {
+      ContentValues v = new ContentValues();
+      v.put("is_pending", 0);
+      return getContentResolver().update(u, v, null, null) == 1;
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
+  void retryGallery(Uri u, int failures) {
+    long delay = Policy.retryDelay(failures);
+    if (delay < 0 || finished) return;
+    worker.postDelayed(
+        () -> {
+          if (finished || !pendingGallery.contains(u)) return;
+          if (showInGallery(u)) pendingGallery.remove(u);
+          else retryGallery(u, failures + 1);
+        },
+        delay);
   }
 
   // At shutdown a file switch may have happened just before its callback.
@@ -398,13 +434,9 @@ public class Capture extends Service {
     }
   }
 
-  void end(String reason) {
-    if (finished) return;
-    finished = true;
-    worker.removeCallbacks(check);
+  void closeWriter() {
     boolean had = recording;
-    if (had) lastDuration = SystemClock.elapsedRealtime() - since;
-    message = "Menyimpan…";
+    recording = false;
     if (session != null)
       try {
         session.stopRepeating();
@@ -427,19 +459,30 @@ public class Capture extends Service {
         session.close();
       } catch (Exception ignored) {
       }
+    session = null;
+    inspect(item);
+    inspect(next);
+    item = null;
+    next = null;
+    queued = false;
+  }
+
+  void end(String reason) {
+    if (finished) return;
+    finished = true;
+    worker.removeCallbacks(check);
+    boolean had = recording;
+    if (had) lastDuration = SystemClock.elapsedRealtime() - since;
+    message = "Menyimpan…";
+    int before = count;
+    closeWriter();
     if (camera != null)
       try {
         camera.close();
       } catch (Exception ignored) {
       }
-    if (volume != null)
-      try {
-        volume.close();
-      } catch (Exception ignored) {
-      }
-    int before = count;
-    inspect(item);
-    inspect(next);
+    for (Uri uri : pendingGallery)
+      if (!showInGallery(uri)) reason = "Sebagian klip belum tampil di galeri";
     if (saveError || (had && count == before)) reason += " • Periksa klip terakhir";
     message = reason;
     getSharedPreferences(PREFS, 0).edit().putBoolean("inProgress", false).apply();
@@ -469,6 +512,7 @@ public class Capture extends Service {
   }
 
   public void onDestroy() {
+    stopRequested = true;
     worker.post(
         () -> {
           try {

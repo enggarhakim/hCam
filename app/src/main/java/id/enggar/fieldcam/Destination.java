@@ -2,10 +2,7 @@ package id.enggar.fieldcam;
 
 import android.content.*;
 import android.net.Uri;
-import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
-import android.system.Os;
-import android.system.StructStatVfs;
 import java.io.IOException;
 
 // A null tree means the original MediaStore destination. Never redirect a failed write.
@@ -16,6 +13,13 @@ final class Destination {
   static Uri load(Context c) {
     String value = c.getSharedPreferences(Capture.PREFS, 0).getString("tree", null);
     return value == null ? null : Uri.parse(value);
+  }
+
+  static boolean internal(Uri tree) {
+    return tree == null
+        || (DocumentsContract.isTreeUri(tree)
+            && "com.android.externalstorage.documents".equals(tree.getAuthority())
+            && Policy.internal(DocumentsContract.getTreeDocumentId(tree)));
   }
 
   static boolean allowed(Context c, Uri tree) {
@@ -29,9 +33,7 @@ final class Destination {
     Uri old = load(c);
     ContentResolver resolver = c.getContentResolver();
     if (tree != null) {
-      if (!DocumentsContract.isTreeUri(tree)
-          || !"com.android.externalstorage.documents".equals(tree.getAuthority()))
-        throw new IllegalArgumentException("Pilih folder lokal atau kartu SD.");
+      if (!internal(tree)) throw new IllegalArgumentException("Pilih subfolder internal.");
       resolver.takePersistableUriPermission(tree, RW);
       if (!allowed(c, tree)) throw new SecurityException();
     }
@@ -50,7 +52,7 @@ final class Destination {
   }
 
   static String label(Uri tree) {
-    if (tree == null) return "Movies/FieldCam";
+    if (tree == null) return "Internal / Movies/FieldCam";
     String id = DocumentsContract.getTreeDocumentId(tree);
     return id.startsWith("primary:") ? "Internal / " + id.substring(8) : id.replace(":", " / ");
   }
@@ -62,10 +64,5 @@ final class Destination {
     Uri u = DocumentsContract.createDocument(r, parent, "video/mp4", name);
     if (u == null) throw new IOException("Folder tidak dapat ditulis");
     return u;
-  }
-
-  static long available(ParcelFileDescriptor file) throws Exception {
-    StructStatVfs stat = Os.fstatvfs(file.getFileDescriptor());
-    return stat.f_bavail * stat.f_frsize;
   }
 }
