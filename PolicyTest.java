@@ -29,6 +29,20 @@ public final class PolicyTest {
       check(Policy.rotation(270, i, true) == new int[] {270, 0, 90, 180}[i]);
       check(Policy.rotation(90, i, true) == new int[] {90, 180, 270, 0}[i]);
     }
+    check(Policy.internal("primary:Movies/FieldCam"));
+    check(!Policy.internal("ABCD-1234:Movies"));
+    check(!Policy.internal("primary:"));
+    check(!Policy.internal(null));
+    check(Policy.retryDelay(1) == 400);
+    check(Policy.retryDelay(2) == 1200);
+    check(Policy.retryDelay(3) < 0);
+    for (int i = 0; i < 16; i++) {
+      boolean stop = (i & 1) != 0;
+      boolean open = (i & 2) != 0;
+      boolean saved = (i & 4) != 0;
+      String issue = (i & 8) != 0 ? "Ruang hampir habis" : null;
+      check(Policy.continueClip(stop, open, saved, issue) == (i == 6));
+    }
     System.out.println(checks + " checks passed");
   }
 }
