@@ -80,8 +80,8 @@ public class Main extends Activity {
               dp(30) + i.getSystemWindowInsetBottom());
           return i;
         });
-    add(new TextView(this), "FieldCam", 31, WHITE, 0);
-    add(new TextView(this), "BODY CAMERA     /     1.0.0 RC3", 12, GRAY, 6);
+    add(new TextView(this), "TimeCam", 31, WHITE, 0);
+    add(new TextView(this), "BODY CAMERA     /     1.0.0 RC4", 12, GRAY, 6);
     status = add(new TextView(this), "", 16, GREEN, 30);
     time = add(new TextView(this), "00:00:00", 46, WHITE, 2);
     time.setTypeface(android.graphics.Typeface.MONOSPACE);
@@ -204,7 +204,7 @@ public class Main extends Activity {
     try {
       startActivity(intent);
     } catch (Exception e) {
-      Toast.makeText(this, "Buka Setelan → Aplikasi → FieldCam", Toast.LENGTH_LONG).show();
+      Toast.makeText(this, "Buka Setelan → Aplikasi → TimeCam", Toast.LENGTH_LONG).show();
     }
   }
 

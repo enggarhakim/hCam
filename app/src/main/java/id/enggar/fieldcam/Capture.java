@@ -91,7 +91,7 @@ public class Capture extends Service {
             PendingIntent.FLAG_IMMUTABLE);
     return new Notification.Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.status)
-        .setContentTitle("FieldCam • " + message)
+        .setContentTitle("TimeCam • " + message)
         .setContentText(mic ? "Kamera dan mikrofon" : "Kamera tanpa audio")
         .setCategory(Notification.CATEGORY_SERVICE)
         .setUsesChronometer(since > 0)
@@ -114,7 +114,7 @@ public class Capture extends Service {
   public void onCreate() {
     super.onCreate();
     channel(this);
-    thread = new HandlerThread("FieldCam");
+    thread = new HandlerThread("TimeCam");
     thread.start();
     worker = new Handler(thread.getLooper());
   }
@@ -229,7 +229,7 @@ public class Capture extends Service {
       };
 
   Uri createItem() throws Exception {
-    String name = "FieldCam_" + System.currentTimeMillis() + "_" + (count + 1) + ".mp4";
+    String name = "TimeCam_" + System.currentTimeMillis() + "_" + (count + 1) + ".mp4";
     if (tree != null) return Destination.create(getContentResolver(), tree, name);
     ContentValues v = new ContentValues();
     v.put("relative_path", "Movies/FieldCam");
@@ -500,7 +500,7 @@ public class Capture extends Service {
                 8,
                 new Notification.Builder(this, CHANNEL)
                     .setSmallIcon(R.drawable.status)
-                    .setContentTitle("FieldCam berhenti")
+                    .setContentTitle("TimeCam berhenti")
                     .setContentText(reason)
                     .setContentIntent(open)
                     .setAutoCancel(true)
