@@ -1,4 +1,4 @@
-package id.enggar.fieldcam;
+package id.enggar.hcam;
 
 import android.app.*;
 import android.content.*;
@@ -17,7 +17,8 @@ public class Main extends Activity {
   Switch sound, full, front;
   Button folder;
   TextView destination;
-  static final int PICK = 45;
+  static final int PICK = 45, POWER = 46;
+  boolean asked;
   Handler clock = new Handler(Looper.getMainLooper());
   static final int WHITE = 0xffeff5fa, GREEN = 0xff61e9bc, GRAY = 0xffafc2cf;
 
@@ -51,17 +52,51 @@ public class Main extends Activity {
     return b;
   }
 
+  /** Two small buttons side by side. */
+  Button[] pair(String a, View.OnClickListener x, String b, View.OnClickListener y) {
+    LinearLayout row = new LinearLayout(this);
+    Button[] both = {button(a, x), button(b, y)};
+    for (int i = 0; i < 2; i++) {
+      panel.removeView(both[i]);
+      both[i].setTextSize(14);
+      both[i].setMinHeight(dp(44));
+      both[i].setMinimumHeight(dp(44));
+      LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
+      if (i > 0) p.leftMargin = dp(8);
+      row.addView(both[i], p);
+    }
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+    p.topMargin = dp(8);
+    panel.addView(row, p);
+    return both;
+  }
+
+  boolean unrestricted() {
+    return getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
+  }
+
+  /** The system dialog that exempts the app from battery freezing. */
+  void askPower() {
+    asked = true;
+    try {
+      startActivityForResult(
+          new Intent(
+              Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+              Uri.parse("package:" + getPackageName())),
+          POWER);
+    } catch (ActivityNotFoundException e) {
+      begin();
+    }
+  }
+
   public void onCreate(Bundle state) {
     super.onCreate(state);
     Capture.channel(this);
     SharedPreferences prefs = getSharedPreferences(Capture.PREFS, 0);
-    if (!Capture.active && prefs.getBoolean("inProgress", false)) {
-      Capture.message = "Sesi terputus • Periksa folder video";
-      prefs.edit().putBoolean("inProgress", false).apply();
-    }
+    Capture.recover(getApplicationContext());
     if (!Capture.active && !Destination.internal(Destination.load(this))) {
       Destination.choose(this, null);
-      Capture.message = "Lokasi diubah ke internal • Movies/FieldCam";
+      Capture.message = "Lokasi diubah ke Movies/hCam";
     }
     String latest = prefs.getString("latest", null);
     if (latest != null && Capture.latest == null) Capture.latest = Uri.parse(latest);
@@ -74,32 +109,18 @@ public class Main extends Activity {
     page.setOnApplyWindowInsetsListener(
         (v, i) -> {
           panel.setPadding(
-              dp(24) + i.getSystemWindowInsetLeft(),
-              dp(22) + i.getSystemWindowInsetTop(),
-              dp(24) + i.getSystemWindowInsetRight(),
-              dp(30) + i.getSystemWindowInsetBottom());
+              dp(20) + i.getSystemWindowInsetLeft(),
+              dp(14) + i.getSystemWindowInsetTop(),
+              dp(20) + i.getSystemWindowInsetRight(),
+              dp(14) + i.getSystemWindowInsetBottom());
           return i;
         });
-    add(new TextView(this), "hcam", 31, WHITE, 0);
-    add(new TextView(this), version(), 12, GRAY, 6);
-    status = add(new TextView(this), "", 16, GREEN, 30);
-    time = add(new TextView(this), "00:00:00", 46, WHITE, 2);
+    add(new TextView(this), "hcam", 22, WHITE, 0);
+    add(new TextView(this), version(), 12, GRAY, 0);
+    status = add(new TextView(this), "", 15, GREEN, 12);
+    time = add(new TextView(this), "00:00:00", 38, WHITE, 0);
     time.setTypeface(android.graphics.Typeface.MONOSPACE);
-    info = add(new TextView(this), "", 14, GRAY, 6);
-    front = add(new Switch(this), "Kamera belakang", 17, WHITE, 16);
-    front.setOnCheckedChangeListener(
-        (v, on) -> {
-          front.setText(on ? "Kamera depan" : "Kamera belakang");
-          prefs.edit().putBoolean("front", on).apply();
-        });
-    front.setChecked(prefs.getBoolean("front", false));
-    full = add(new Switch(this), "Full HD 1080p", 17, WHITE, 12);
-    sound = add(new Switch(this), "Rekam suara", 17, WHITE, 12);
-    full.setChecked(prefs.getBoolean("hd", false));
-    full.setOnCheckedChangeListener((v, on) -> prefs.edit().putBoolean("hd", on).apply());
-    destination = add(new TextView(this), "", 15, GREEN, 16);
-    folder = button("Pilih folder video", v -> chooseFolder());
-    showFolder();
+    info = add(new TextView(this), "", 13, GRAY, 0);
     action =
         button(
             "Mulai merekam",
@@ -107,45 +128,54 @@ public class Main extends Activity {
               if (Capture.active) startService(new Intent(this, Capture.class).setAction("STOP"));
               else begin();
             });
-    action.setMinHeight(dp(66));
-    add(
-        new TextView(this),
-        "Pastikan orang yang direkam mengetahui dan menyetujui perekaman. Tunggu status Merekam"
-            + " sebelum mengunci layar.",
-        15,
-        GRAY,
-        18);
-    play =
-        button(
-            "Putar klip terakhir",
-            v -> {
-              Uri uri = Capture.latest;
-              if (uri == null) return;
-              try {
-                startActivity(
-                    new Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(uri, "video/mp4")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-              } catch (Exception e) {
-                Toast.makeText(this, "Periksa klip di folder penyimpanan", Toast.LENGTH_LONG)
-                    .show();
-              }
-            });
-    button(
-        "Izin & baterai aplikasi",
+    front = add(new Switch(this), "Kamera belakang", 15, WHITE, 12);
+    front.setOnCheckedChangeListener(
+        (v, on) -> {
+          front.setText(on ? "Kamera depan" : "Kamera belakang");
+          prefs.edit().putBoolean("front", on).apply();
+        });
+    front.setChecked(prefs.getBoolean("front", false));
+    full = add(new Switch(this), "Full HD 1080p", 15, WHITE, 8);
+    full.setChecked(prefs.getBoolean("hd", false));
+    full.setOnCheckedChangeListener((v, on) -> prefs.edit().putBoolean("hd", on).apply());
+    sound = add(new Switch(this), "Rekam suara", 15, WHITE, 8);
+    sound.setChecked(prefs.getBoolean("audio", false));
+    sound.setOnCheckedChangeListener((v, on) -> prefs.edit().putBoolean("audio", on).apply());
+    Button[] row = pair("Folder", v -> chooseFolder(), "Putar terakhir", v -> playLast());
+    folder = row[0];
+    play = row[1];
+    pair(
+        "Baterai",
+        v -> {
+          if (unrestricted()) Toast.makeText(this, "Baterai sudah tanpa batas", 0).show();
+          else askPower();
+        },
+        "Izin aplikasi",
         v ->
             settings(
                 new Intent(
                     Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.parse("package:" + getPackageName()))));
+    destination = add(new TextView(this), "", 12, GRAY, 10);
+    showFolder();
     add(
         new TextView(this),
-        "Pilih Baterai → Tanpa batas atau izinkan aktivitas latar belakang jika tersedia. Nama menu"
-            + " bergantung pada perangkat.",
-        14,
+        "Rekam dengan persetujuan orang yang direkam. Video tidak dienkripsi.",
+        12,
         GRAY,
-        10);
-    add(new TextView(this), "MP4 • Satu berkas hingga 3,8 GB • Tanpa enkripsi", 14, GRAY, 20);
+        4);
+  }
+
+  void playLast() {
+    if (Capture.latest == null) return;
+    try {
+      startActivity(
+          new Intent(Intent.ACTION_VIEW)
+              .setDataAndType(Capture.latest, "video/mp4")
+              .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+    } catch (Exception e) {
+      Toast.makeText(this, "Periksa klip di folder penyimpanan", Toast.LENGTH_LONG).show();
+    }
   }
 
   String version() {
@@ -157,7 +187,7 @@ public class Main extends Activity {
   }
 
   void showFolder() {
-    destination.setText("Simpan di  •  " + Destination.label(Destination.load(this)));
+    destination.setText("Simpan di " + Destination.label(Destination.load(this)));
   }
 
   void chooseFolder() {
@@ -165,7 +195,7 @@ public class Main extends Activity {
     new AlertDialog.Builder(this)
         .setTitle("Lokasi video baru")
         .setItems(
-            new String[] {"Pilih subfolder di memori internal", "Kembali ke Movies/FieldCam"},
+            new String[] {"Pilih subfolder di memori internal", "Kembali ke Movies/hCam"},
             (d, index) -> {
               if (Capture.active) return;
               if (index == 1) {
@@ -191,6 +221,7 @@ public class Main extends Activity {
 
   protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
+    if (request == POWER && !Capture.active) begin();
     if (request == PICK
         && result == RESULT_OK
         && data != null
@@ -233,6 +264,10 @@ public class Main extends Activity {
               .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
       return;
     }
+    if (!asked && !unrestricted()) {
+      askPower();
+      return;
+    }
     try {
       getSystemService(NotificationManager.class).cancel(8);
       startForegroundService(
@@ -253,14 +288,16 @@ public class Main extends Activity {
     Capture.message =
         granted
             ? "Izin diberikan • Tekan Mulai merekam"
-            : "Izin ditolak • Buka Izin & baterai aplikasi";
+            : "Izin ditolak • Buka Izin aplikasi";
   }
 
   Runnable refresh =
       new Runnable() {
         public void run() {
           boolean live = Capture.active;
-          play.setVisibility(!live && Capture.latest != null ? View.VISIBLE : View.GONE);
+          play.setEnabled(!live && Capture.latest != null);
+          play.setAlpha(play.isEnabled() ? 1 : .4f);
+          folder.setAlpha(live ? .4f : 1);
           front.setEnabled(!live);
           folder.setEnabled(!live);
           if (live) front.setChecked(Capture.front);
@@ -286,10 +323,8 @@ public class Main extends Activity {
           info.setText(
               String.format(
                   Locale.US,
-                  "%.1f GB kosong   •   %d klip tersimpan\n"
-                      + "Perkiraan kapasitas video   %d jam %02d menit",
+                  "%.1f GB kosong • cukup untuk %d jam %02d menit",
                   free / 1e9,
-                  Capture.count,
                   minutes / 60,
                   minutes % 60));
           if (!Boolean.valueOf(live).equals(action.getTag())) {

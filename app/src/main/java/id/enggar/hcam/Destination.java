@@ -1,4 +1,4 @@
-package id.enggar.fieldcam;
+package id.enggar.hcam;
 
 import android.content.*;
 import android.net.Uri;
@@ -52,9 +52,33 @@ final class Destination {
   }
 
   static String label(Uri tree) {
-    if (tree == null) return "Internal / Movies/FieldCam";
+    if (tree == null) return "Movies/hCam";
     String id = DocumentsContract.getTreeDocumentId(tree);
-    return id.startsWith("primary:") ? "Internal / " + id.substring(8) : id.replace(":", " / ");
+    return id.startsWith("primary:") ? id.substring(8) : id.replace(":", " / ");
+  }
+
+  static String path(Context c, Uri u) {
+    try {
+      if (DocumentsContract.isDocumentUri(c, u))
+        return android.os.Environment.getExternalStorageDirectory()
+            + "/"
+            + DocumentsContract.getDocumentId(u).substring(8);
+      try (android.database.Cursor q =
+          c.getContentResolver().query(u, new String[] {"_data"}, null, null, null)) {
+        return q != null && q.moveToFirst() ? q.getString(0) : null;
+      }
+    } catch (Exception e) {
+      return null;
+    }
+  }
+
+  static void delete(Context c, Uri u) {
+    try {
+      if (DocumentsContract.isDocumentUri(c, u))
+        DocumentsContract.deleteDocument(c.getContentResolver(), u);
+      else c.getContentResolver().delete(u, null, null);
+    } catch (Exception ignored) {
+    }
   }
 
   static Uri create(ContentResolver r, Uri tree, String name) throws IOException {
