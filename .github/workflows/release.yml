@@ -20,10 +20,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Uji aturan
+      - name: Uji aturan dan penulis MP4
         run: |
-          javac -d build/check app/src/main/java/id/enggar/fieldcam/Policy.java PolicyTest.java
-          java -cp build/check id.enggar.fieldcam.PolicyTest
+          javac -d build/check app/src/main/java/id/enggar/hcam/Policy.java PolicyTest.java
+          java -cp build/check id.enggar.hcam.PolicyTest
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          sh mp4-test.sh
       - name: Build APK
         env:
           KEYSTORE_BASE64: ${{ secrets.HCAM_KEYSTORE_BASE64 }}
@@ -35,10 +37,9 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/hcam.jks"
             export HCAM_KEYSTORE="$RUNNER_TEMP/hcam.jks"
           fi
-          gradle :app:assembleDebug
-          version=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" app/build.gradle)
+          gradle :app:assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/hcam-$version.apk"
+          cp app/build/outputs/apk/release/app-release.apk dist/hcam.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
@@ -52,6 +53,46 @@ jobs:
         run: |
           sed -n '/^## Memasang/,/^## Merekam/p;/^## Perubahan/,/^## Status/p' README.md |
             grep -v -e '^## Merekam' -e '^## Status' > "$RUNNER_TEMP/notes.md"
+          # Tags such as v1.1.0-rc1 become pre-releases. Every other tag becomes the latest release.
+          case "$TAG" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
           gh release view "$TAG" >/dev/null 2>&1 ||
-            gh release create "$TAG" --prerelease --title "hcam ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release create "$TAG" $kind --title "hcam ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
           gh release upload "$TAG" dist/* --clobber
+
+  emulator:
+    if: github.event_name == 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 34]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: hcam-apk
+      - name: Siapkan
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: python3 device-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hasil-api${{ matrix.api }}
+          path: hasil/
+      - name: Ringkasan
+        if: always()
+        run: (echo '```'; cat hasil/log.txt; echo '```') >> "$GITHUB_STEP_SUMMARY"
