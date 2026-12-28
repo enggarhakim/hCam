@@ -9,9 +9,10 @@ public final class PolicyTest {
   }
 
   public static void main(String[] args) {
-    check(Policy.limit(480) == 75_000_000L);
-    check(Policy.limit(720) == 150_000_000L);
-    check(Policy.limit(1080) == 300_000_000L);
+    // A file must hold at least an hour at every quality, and stay below the 4 GB MP4 limit.
+    for (int height : new int[] {480, 720, 1080})
+      check(Policy.CLIP_LIMIT * 8 / (Policy.rate(height) + 96_000) >= 3600);
+    check(Policy.CLIP_LIMIT < 0xffffffffL);
     check(Policy.minutes(0, 720, false) == 0);
     check(Policy.minutes(200_000_000L, 720, true) == 0);
     check(Policy.minutes(2_000_000_000L, 720, false) == 60);
@@ -36,12 +37,11 @@ public final class PolicyTest {
     check(Policy.retryDelay(1) == 400);
     check(Policy.retryDelay(2) == 1200);
     check(Policy.retryDelay(3) < 0);
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0; i < 8; i++) {
       boolean stop = (i & 1) != 0;
       boolean open = (i & 2) != 0;
-      boolean saved = (i & 4) != 0;
-      String issue = (i & 8) != 0 ? "Ruang hampir habis" : null;
-      check(Policy.continueClip(stop, open, saved, issue) == (i == 6));
+      String issue = (i & 4) != 0 ? "Ruang hampir habis" : null;
+      check(Policy.continueClip(stop, open, issue) == (i == 2));
     }
     System.out.println(checks + " checks passed");
   }

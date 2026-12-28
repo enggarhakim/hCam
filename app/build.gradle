@@ -6,7 +6,18 @@ android {
   applicationId 'id.enggar.fieldcam'
   minSdk 29
   targetSdk 35
-  versionCode 5
-  versionName '1.0.0-rc4'
+  versionCode 6
+  versionName '1.0.0-rc5'
+ }
+ // Signed with the owner's key when the environment provides one. Otherwise the debug key is used.
+ def store = System.getenv('HCAM_KEYSTORE')
+ if (store) {
+  signingConfigs { owner {
+   storeFile file(store)
+   storePassword System.getenv('HCAM_STORE_PASSWORD')
+   keyAlias System.getenv('HCAM_KEY_ALIAS')
+   keyPassword System.getenv('HCAM_KEY_PASSWORD') ?: System.getenv('HCAM_STORE_PASSWORD')
+  } }
+  buildTypes.debug.signingConfig signingConfigs.owner
  }
 }

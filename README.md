@@ -1,64 +1,96 @@
-# TimeCam • Android 10+
+# hcam
 
-Body camera ringan untuk perekaman dengan persetujuan. Java, Camera2, MediaRecorder, tanpa izin internet dan tanpa dependensi aplikasi pihak ketiga.
+Perekam video ringan untuk Android 10 ke atas. Rekaman tetap berjalan saat layar terkunci atau aplikasi lain dibuka, dengan notifikasi yang selalu tampil. hcam tidak memakai izin internet dan tidak memerlukan pustaka pihak ketiga.
 
-**[Unduh APK dari Releases](https://github.com/enggarhakim/FieldCam/releases)** · Pilih versi 1.0.0-rc4 untuk pengujian. APK dan ZIP 0.1.0 di direktori utama merupakan arsip versi pertama. Seluruh APK menggunakan sertifikat uji yang sama. Validasi fisik iQOO dan OPPO masih diperlukan.
+**[Unduh APK dari Releases](https://github.com/enggarhakim/FieldCam/releases)** · Versi terbaru: 1.0.0-rc5 (pra-rilis)
 
-## TimeCam 1.0.0-rc4
+> Rekam hanya dengan sepengetahuan dan persetujuan orang yang direkam.
 
-FieldCam kini bernama TimeCam. Ikon kamera dengan jarum jam, nama di layar utama dan judul notifikasi diperbarui. Nama berkas baru diawali `TimeCam_`. Paket `id.enggar.fieldcam`, folder bawaan `Movies/FieldCam` dan pilihan folder sebelumnya dipertahankan. Video lama tidak dipindahkan. Mekanisme perekaman tetap sama dengan RC3.
+## Fitur
 
-## Mulai merekam
+- Kamera depan atau belakang, 720p atau Full HD, dengan atau tanpa suara.
+- Satu berkas panjang per sesi, hingga 3,8 GB.
+- Kontrol berhenti di aplikasi dan di notifikasi.
+- Folder penyimpanan dapat dipilih di memori internal. Bawaannya `Movies/FieldCam`.
+- Perkiraan sisa kapasitas rekam dan tombol untuk memutar klip terakhir.
 
-1. Pilih kamera melalui sakelar **Kamera belakang** (mati) atau **Kamera depan** (aktif). Arahkan lensa yang dipilih ke objek. Pastikan orang yang direkam tahu dan setuju. Uji posisi dengan klip pendek karena aplikasi tidak menampilkan pratinjau.
-2. Pilih 720p atau Full HD dan suara jika perlu. Izinkan kamera, notifikasi serta mikrofon bila digunakan. Tekan **Mulai merekam** lagi setelah memberikan izin.
-3. Tunggu **Merekam** dan periksa notifikasi. Sesi dimulai dari aplikasi yang terlihat dan menggunakan foreground service agar dapat berlanjut saat layar terkunci atau aplikasi lain dibuka. Tidak ada mulai otomatis.
-4. Tekan **Berhenti** di aplikasi atau notifikasi. Pilih **Putar klip terakhir** atau buka folder yang dipilih. MP4 tidak terenkripsi. Pemutar yang dipilih mendapat izin baca sementara. Sinkronisasi galeri ponsel bisa mengunggah video.
+## Memasang
 
-## Kontinuitas perekaman RC3
+1. Unduh berkas `hcam-….apk` dari halaman Releases, lalu buka di ponsel.
+2. Izinkan pemasangan dari sumber tersebut jika Android memintanya.
+3. Jika muncul pesan aplikasi tidak terpasang karena konflik, versi lama (FieldCam atau TimeCam) ditandatangani dengan kunci lain. Salin dahulu video penting, hapus versi lama, lalu pasang lagi.
 
-- Jika penyiapan file berikutnya gagal, aplikasi mencoba lagi setelah 400 dan 1.200 milidetik selama klip yang sama masih aktif. Gangguan saat menampilkan klip di galeri juga dicoba ulang tanpa memutus rekaman.
-- Jika perekam mencapai batas ukuran, FieldCam mencoba membuat klip baru dengan kamera yang masih terbuka setelah memeriksa metadata klip sebelumnya. Jalur cadangan ini dapat menimbulkan jeda. Tombol Berhenti membatalkan kelanjutan sesi.
-- Untuk pengujian panjang, mulai dengan 720p, folder bawaan dan ruang kosong minimal 3 GB per jam. Periksa durasi dan batas antarklip dengan merekam stopwatch selama satu jam. Ulangi dengan layar terkunci dan aplikasi nonkamera. Jangan mengandalkan aplikasi untuk peristiwa penting sebelum uji perangkat.
-- Penghentian paksa, baterai habis, pencabutan izin, kamera yang diambil aplikasi lain, gangguan perangkat atau penyimpanan penuh tetap dapat menghentikan sesi. Tidak ada upaya memulai ulang setelah pengguna atau sistem menghentikan layanan.
+## Merekam
 
-## Kamera dan penyimpanan di 1.0.0-rc3
+1. Pilih kamera, resolusi dan suara. Aplikasi tidak menampilkan pratinjau, jadi uji posisi dengan klip pendek.
+2. Tekan **Mulai merekam**. Berikan izin yang diminta, lalu tekan sekali lagi.
+3. Tunggu status **Merekam** sebelum mengunci layar.
+4. Tekan **Berhenti** di aplikasi atau notifikasi. Tunggu sampai penyimpanan selesai sebelum membuka atau menyalin video.
 
-- Pilih kamera dan folder sebelum merekam. Keduanya dikunci selama sesi dan diingat ketika aplikasi dibuka kembali. Kamera tidak beralih otomatis apabila lensa pilihan gagal dibuka.
-- Ketuk **Pilih folder video** → **Pilih subfolder di memori internal**. Pilih atau buat subfolder, lalu setujui akses baca dan tulis menggunakan pemilih folder Android. Hanya subfolder internal yang didukung. Jika RC2 menggunakan kartu SD, RC3 mengembalikan tujuan ke Movies/FieldCam saat aplikasi dibuka.
-- Gunakan **Kembali ke Movies/FieldCam** untuk memulihkan lokasi bawaan. Perubahan berlaku bagi video baru. File lama tidak dipindahkan. Akses ke folder khusus sebelumnya dilepas saat berganti lokasi.
-- Ruang internal diperiksa sebelum dan selama sesi. Klip dapat terlihat sebelum penulisan selesai. Tunggu sesi berhenti sebelum membuka atau menyalin klip aktif. Jika izin dicabut, pilih ulang folder. Aplikasi tidak mengalihkan rekaman ke lokasi lain.
-- Uji kedua kamera dalam posisi tegak dan mendatar. Pastikan klip tersimpan di lokasi pilihan setelah aplikasi dibuka ulang dan setelah pergantian klip. Coba batalkan pemilihan folder dan pastikan tujuan tidak berubah. Uji juga pencabutan izin sebelum memulai sesi.
+Agar sistem tidak menutup aplikasi, buka **Izin & baterai aplikasi** dan pilih baterai **Tanpa batas**. Nama menu berbeda di tiap merek. Langkah ini penting di iQOO dan OPPO.
 
-## Perubahan 1.0.0-rc1
+## Durasi rekaman
 
-- Pergantian berkas memakai setNextOutputFile tanpa membuka ulang kamera. Target 150 MB di 720p, 300 MB di 1080p dan 75 MB di 480p cadangan. Durasi sekitar lima menit bergantung pada bitrate dan perangkat. Jeda tetap mungkin terjadi.
-- H.264 dengan target 30 fps, suara AAC opsional. Resolusi mengikuti dukungan kamera. Orientasi dikunci saat sesi mulai. Estimasi kapasitas berdasarkan ruang kosong dan bitrate target, tanpa memperhitungkan overhead MP4 dan daya baterai.
-- Penghentian saat ruang tersisa 200 MB atau kurang, status termal kritis, notifikasi dinonaktifkan atau kamera terputus. Perilaku saat batas klip tercapai diperbarui di RC3. Tidak menghapus klip lama.
-- Pemeriksaan metadata video saat berhenti, pemberitahuan gangguan dan akses ke klip terakhir. Klip yang sedang ditulis tetap dapat hilang saat proses dihentikan paksa. Tidak ada jaminan pemulihan.
-- Menu **Izin & baterai aplikasi** membuka info aplikasi. Pengaturan daya, interupsi kamera dan kebijakan sistem berbeda antarperangkat. Aplikasi tidak dapat menjamin sesi tanpa interupsi.
+Sampai rc4, berkas diganti setiap sekitar 5 menit. Mulai rc5 berkas baru diganti saat mendekati 3,8 GB, karena format MP4 yang dipakai dibatasi 4 GB.
 
-## Pengujian
+| Kualitas | Perkiraan durasi per berkas | Ruang per jam |
+| --- | --- | --- |
+| 720p | 2 jam | 1,8 GB |
+| 1080p | 1 jam | 3,6 GB |
 
-Jalankan dari direktori proyek dengan JDK 17. Uji ini mencakup 53 pemeriksaan aturan penyimpanan, suhu, notifikasi, orientasi dan perkiraan kapasitas.
+Setelah batas tercapai, perekaman dilanjutkan ke berkas berikutnya. Jeda singkat mungkin terjadi, bergantung pada perangkat.
+
+**Risiko berkas panjang:** MP4 baru dapat diputar setelah rekaman ditutup dengan benar. Jika baterai habis atau aplikasi dihentikan paksa, seluruh berkas yang sedang direkam dapat hilang. Untuk peristiwa penting, hentikan dan mulai ulang secara berkala.
+
+Rekaman berhenti sendiri jika:
+
+- ruang tersisa 200 MB atau kurang;
+- suhu ponsel kritis;
+- notifikasi hcam dinonaktifkan;
+- kamera diambil aplikasi lain atau izinnya dicabut.
+
+## Penyimpanan dan privasi
+
+- Video disimpan sebagai MP4 tanpa enkripsi di memori internal. Kartu SD tidak didukung.
+- Aplikasi galeri atau cadangan awan di ponsel dapat mengunggah video secara otomatis.
+- Mengganti folder hanya berlaku untuk video baru. Video lama tidak dipindahkan atau dihapus.
+
+## Perubahan 1.0.0-rc5
+
+- Nama menjadi hcam, dengan ikon lingkaran hitam dan titik merah. Berkas baru diawali `hcam_`.
+- Batas 5 menit per berkas dihapus.
+- CPU dijaga tetap aktif selama merekam saat layar mati.
+- Sesi tidak lagi dihentikan hanya karena pemeriksaan satu klip gagal.
+- Layar utama hanya menampilkan nomor versi.
+- APK dibangun otomatis oleh GitHub Actions.
+
+ID paket `id.enggar.fieldcam` dan folder bawaan tidak berubah. Riwayat versi lain ada di [Releases](https://github.com/enggarhakim/FieldCam/releases).
+
+## Status pengujian
+
+Aturan penyimpanan, suhu, orientasi dan kelanjutan sesi diperiksa otomatis. Perekaman panjang **belum diuji di ponsel fisik**. Sebelum mengandalkannya, uji:
+
+| Skenario | Yang diperiksa |
+| --- | --- |
+| 720p selama 30 menit, layar terkunci | Satu berkas utuh yang dapat diputar sampai akhir |
+| 1080p dengan suara selama 30 menit | Sinkronisasi suara, orientasi dan suhu |
+| 1080p lebih dari 70 menit | Rekaman berlanjut ke berkas kedua, catat jedanya |
+| Buka aplikasi kamera lain saat merekam | Klip yang sudah direkam tersimpan |
+
+## Membangun dari kode sumber
+
+Kebutuhan: JDK 17, Gradle 8.9 dan Android SDK 35 dengan `ANDROID_HOME` yang sudah diatur.
 
 ```sh
 javac -d build/check app/src/main/java/id/enggar/fieldcam/Policy.java PolicyTest.java
 java -cp build/check id.enggar.fieldcam.PolicyTest
+gradle :app:assembleDebug
 ```
 
-Untuk setiap ponsel, catat model, versi OS, pengaturan daya, baterai awal dan akhir serta durasi setiap klip. Gunakan jam atau stopwatch sebagai objek uji.
+APK tersedia di `app/build/outputs/apk/debug/`. Tag `v*` membuat GitHub Actions membangun APK dan melampirkannya ke rilis.
 
-| Skenario | Kriteria pemeriksaan |
-| --- | --- |
-| 720p tanpa audio, layar terkunci 15 menit lalu aplikasi nonkamera 15 menit | Rekaman berlanjut, semua klip dapat diputar, catat selisih waktu antarberkas |
-| 1080p dengan audio selama 30 menit | Periksa resolusi aktual, sinkronisasi audio, orientasi dan suhu |
-| Hentikan saat pergantian klip | Periksa klip terakhir, kamera bebas dan sesi baru dapat dimulai |
-| Tolak izin, nonaktifkan notifikasi atau buka aplikasi kamera lain | Pastikan status sesuai, periksa penghentian dan klip yang sudah selesai |
-| Perbarui dari 0.1.0 | Aplikasi dapat diperbarui dan klip lama tetap tersedia |
+Agar setiap versi dapat dipasang sebagai pembaruan, simpan kunci tanda tangan tetap di **Settings → Secrets and variables → Actions**: `HCAM_KEYSTORE_BASE64`, `HCAM_STORE_PASSWORD`, `HCAM_KEY_ALIAS` dan `HCAM_KEY_PASSWORD`. Tanpa secret ini, setiap build memakai kunci debug sementara yang berbeda. Jangan menyimpan kunci di repositori.
 
-## Build
-
-JDK 17, Gradle 8.9, Android SDK 35. Atur ANDROID_HOME dan jalankan `gradle :app:assembleDebug`. APK ada di app/build/outputs/apk/debug/. Wrapper tidak disertakan. Untuk distribusi produksi gunakan kunci jangka panjang yang dikelola pemilik proyek di luar repositori. Pergantian sertifikat dapat memerlukan instalasi ulang.
+## Referensi
 
 Implementasi mandiri dengan referensi konsep [Hidden-Cam](https://github.com/Xphinx-X/Hidden-Cam) dan [HiddenCam](https://github.com/ofand04/HiddenCam).
