@@ -75,13 +75,13 @@ def check(name, local, least, whole):
     errors = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-f', 'null', '-'],
                             capture_output=True, text=True).stderr.strip()
     ends, frames, gap = [], 0, 0
-    for s in info['streams']:
+    for s in info.get('streams', []):
         t = [float(p['pts_time']) for p in info['packets'] if p['stream_index'] == s['index']]
         ends.append(t[-1])
         if s['codec_type'] == 'video':
             frames, gap = len(t), max(b - a for a, b in zip(t, t[1:]))
     complete = open(path, 'rb').read(40)[36:40] == b'mdat'
-    ok = min(ends) >= least and len(ends) == 2 and (complete or not whole) and (not errors or not whole)
+    ok = len(ends) == 2 and min(ends) >= least and (complete or not whole) and (not errors or not whole)
     say(f'{"LULUS" if ok else "GAGAL"} {local}: video/suara sampai {ends} dtk, minimal {least:.0f}, '
         f'{frames} frame, jeda terpanjang {gap:.2f} dtk, indeks lengkap: {complete} {errors[:300]}')
     os.remove(path)
@@ -113,6 +113,8 @@ subprocess.run('adb exec-out screencap -p > hasil/dialog.png', shell=True)
 sh(f'dumpsys deviceidle whitelist +{APP}')
 app()
 subprocess.run('adb exec-out screencap -p > hasil/layar.png', shell=True)
+say('Layar ' + sh('wm size') + ': ' + ' | '.join(
+    a + ' ' + b for a, b in re.findall(r' text="([^"]+)"[^>]*bounds="([^"]+)"', screen())))
 tap('Rekam suara')
 
 say('1. Pindah aplikasi, layar mati dan hemat daya, lebih dari 6 menit')
