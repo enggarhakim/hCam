@@ -72,8 +72,7 @@ Riwayat versi lain ada di [Releases](https://github.com/enggarhakim/hCam/release
 
 ## Status pengujian
 
-- **Android 14 (emulator):** sudah diuji merekam lebih dari 6 menit dengan pindah aplikasi, layar mati dan mode hemat daya, membuka aplikasi kamera lain, mematikan paksa aplikasi, dan memutus daya. Rekaman tetap tersedia di semua skenario.
-- **Android 10:** aplikasi dapat dipasang dan dibuka, tetapi perekaman belum diuji.
+- **Android 10 dan 14 (emulator):** sudah diuji merekam lebih dari 6 menit dengan pindah aplikasi, layar mati dan mode hemat daya, membuka aplikasi kamera lain, mematikan paksa aplikasi, dan memutus daya. Rekaman tetap tersedia di semua skenario.
 - **Ponsel fisik:** belum diuji. Pembatas baterai buatan vivo dan OPPO tidak ada di emulator. Uji rekaman 30 menit dengan layar terkunci sebelum mengandalkan aplikasi ini.
 
 ## Membangun dari kode sumber
