@@ -1,0 +1,280 @@
+name: Apply hcam changes
+on:
+  push:
+    branches: [hcam-rc5]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cat > /tmp/c.patch <<'EOPATCH'
+          --- a/PolicyTest.java
+          +++ b/PolicyTest.java
+          @@ -11,5 +11,6 @@ public final class PolicyTest {
+             public static void main(String[] args) {
+          -    check(Policy.limit(480) == 75_000_000L);
+          -    check(Policy.limit(720) == 150_000_000L);
+          -    check(Policy.limit(1080) == 300_000_000L);
+          +    // A file must hold at least an hour at every quality, and stay below the 4 GB MP4 limit.
+          +    for (int height : new int[] {480, 720, 1080})
+          +      check(Policy.CLIP_LIMIT * 8 / (Policy.rate(height) + 96_000) >= 3600);
+          +    check(Policy.CLIP_LIMIT < 0xffffffffL);
+               check(Policy.minutes(0, 720, false) == 0);
+          @@ -38,8 +39,7 @@ public final class PolicyTest {
+               check(Policy.retryDelay(3) < 0);
+          -    for (int i = 0; i < 16; i++) {
+          +    for (int i = 0; i < 8; i++) {
+                 boolean stop = (i & 1) != 0;
+                 boolean open = (i & 2) != 0;
+          -      boolean saved = (i & 4) != 0;
+          -      String issue = (i & 8) != 0 ? "Ruang hampir habis" : null;
+          -      check(Policy.continueClip(stop, open, saved, issue) == (i == 6));
+          +      String issue = (i & 4) != 0 ? "Ruang hampir habis" : null;
+          +      check(Policy.continueClip(stop, open, issue) == (i == 2));
+               }
+          --- a/app/build.gradle
+          +++ b/app/build.gradle
+          @@ -8,4 +8,15 @@ android {
+             targetSdk 35
+          -  versionCode 5
+          -  versionName '1.0.0-rc4'
+          +  versionCode 6
+          +  versionName '1.0.0-rc5'
+          + }
+          + // Signed with the owner's key when the environment provides one. Otherwise the debug key is used.
+          + def store = System.getenv('HCAM_KEYSTORE')
+          + if (store) {
+          +  signingConfigs { owner {
+          +   storeFile file(store)
+          +   storePassword System.getenv('HCAM_STORE_PASSWORD')
+          +   keyAlias System.getenv('HCAM_KEY_ALIAS')
+          +   keyPassword System.getenv('HCAM_KEY_PASSWORD') ?: System.getenv('HCAM_STORE_PASSWORD')
+          +  } }
+          +  buildTypes.debug.signingConfig signingConfigs.owner
+            }
+          --- a/app/src/main/AndroidManifest.xml
+          +++ b/app/src/main/AndroidManifest.xml
+          @@ -6,2 +6,3 @@
+            <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+          + <uses-permission android:name="android.permission.WAKE_LOCK"/>
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+          @@ -9,3 +10,3 @@
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+          - <application android:label="TimeCam" android:icon="@drawable/lens" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+          + <application android:label="hcam" android:icon="@mipmap/icon" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+            <activity android:name=".Main" android:exported="true">
+          --- a/app/src/main/java/id/enggar/fieldcam/Capture.java
+          +++ b/app/src/main/java/id/enggar/fieldcam/Capture.java
+          @@ -58,2 +58,3 @@ public class Capture extends Service {
+             boolean saveError;
+          +  PowerManager.WakeLock wake;
+             static final String PREFS = "session";
+          @@ -93,3 +94,3 @@ public class Capture extends Service {
+                   .setSmallIcon(R.drawable.status)
+          -        .setContentTitle("TimeCam • " + message)
+          +        .setContentTitle("hcam • " + message)
+                   .setContentText(mic ? "Kamera dan mikrofon" : "Kamera tanpa audio")
+          @@ -116,5 +117,9 @@ public class Capture extends Service {
+               channel(this);
+          -    thread = new HandlerThread("TimeCam");
+          +    thread = new HandlerThread("hcam");
+               thread.start();
+               worker = new Handler(thread.getLooper());
+          +    wake =
+          +        getSystemService(PowerManager.class)
+          +            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hcam:recording");
+          +    wake.setReferenceCounted(false);
+             }
+          @@ -145,2 +150,4 @@ public class Capture extends Service {
+                 startForeground(7, notice(), type);
+          +      // Keep the CPU running with the screen off. Released in end().
+          +      wake.acquire();
+                 worker.post(() -> openCamera(i.getIntExtra("rotation", 0)));
+          @@ -231,3 +238,3 @@ public class Capture extends Service {
+             Uri createItem() throws Exception {
+          -    String name = "TimeCam_" + System.currentTimeMillis() + "_" + (count + 1) + ".mp4";
+          +    String name = "hcam_" + System.currentTimeMillis() + "_" + (count + 1) + ".mp4";
+               if (tree != null) return Destination.create(getContentResolver(), tree, name);
+          @@ -279,3 +286,3 @@ public class Capture extends Service {
+                 // Some devices stop at the size limit despite the queued output.
+          -      // Only continue a user-started session with a valid completed file.
+          +      // Continue a user-started session. A bad clip is reported when the session ends.
+                 message = "Mengganti klip…";
+          @@ -284,4 +291,5 @@ public class Capture extends Service {
+                 String issue = guard(this);
+          -      if (!Policy.continueClip(stopRequested, camera != null, count > before, issue)) {
+          -        end(stopRequested ? "Sesi selesai" : issue != null ? issue : "Periksa klip terakhir");
+          +      if (count == before) saveError = true;
+          +      if (!Policy.continueClip(stopRequested, camera != null, issue)) {
+          +        end(stopRequested ? "Sesi selesai" : issue != null ? issue : "Kamera terputus");
+                   return;
+          @@ -316,3 +324,3 @@ public class Capture extends Service {
+                 r.setOnInfoListener(this::onInfo);
+          -      r.setMaxFileSize(Policy.limit(actualHeight));
+          +      r.setMaxFileSize(Policy.CLIP_LIMIT);
+                 r.setVideoFrameRate(30);
+          @@ -488,2 +496,3 @@ public class Capture extends Service {
+               getSharedPreferences(PREFS, 0).edit().putBoolean("inProgress", false).apply();
+          +    if (wake.isHeld()) wake.release();
+               stopForeground(STOP_FOREGROUND_REMOVE);
+          @@ -502,3 +511,3 @@ public class Capture extends Service {
+                               .setSmallIcon(R.drawable.status)
+          -                    .setContentTitle("TimeCam berhenti")
+          +                    .setContentTitle("hcam berhenti")
+                               .setContentText(reason)
+          --- a/app/src/main/java/id/enggar/fieldcam/Main.java
+          +++ b/app/src/main/java/id/enggar/fieldcam/Main.java
+          @@ -82,4 +82,4 @@ public class Main extends Activity {
+                  });
+          -    add(new TextView(this), "TimeCam", 31, WHITE, 0);
+          -    add(new TextView(this), "BODY CAMERA     /     1.0.0 RC4", 12, GRAY, 6);
+          +    add(new TextView(this), "hcam", 31, WHITE, 0);
+          +    add(new TextView(this), version(), 12, GRAY, 6);
+               status = add(new TextView(this), "", 16, GREEN, 30);
+          @@ -147,3 +147,11 @@ public class Main extends Activity {
+                   10);
+          -    add(new TextView(this), "MP4 • Durasi klip bervariasi • Tanpa enkripsi", 14, GRAY, 20);
+          +    add(new TextView(this), "MP4 • Satu berkas hingga 3,8 GB • Tanpa enkripsi", 14, GRAY, 20);
+          +  }
+          +
+          +  String version() {
+          +    try {
+          +      return "Versi " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+          +    } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+          +      return "";
+          +    }
+             }
+          @@ -206,3 +214,3 @@ public class Main extends Activity {
+               } catch (Exception e) {
+          -      Toast.makeText(this, "Buka Setelan → Aplikasi → TimeCam", Toast.LENGTH_LONG).show();
+          +      Toast.makeText(this, "Buka Setelan → Aplikasi → hcam", Toast.LENGTH_LONG).show();
+               }
+          --- /dev/null
+          +++ b/app/src/main/res/drawable/icon.xml
+          @@ -0,0 +1,5 @@
+          +<vector xmlns:android="http://schemas.android.com/apk/res/android"
+          + android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+          + <path android:fillColor="#000000" android:pathData="M54,26a28,28 0,1 0,0 56a28,28 0,1 0,0 -56"/>
+          + <path android:fillColor="#FF2D20" android:pathData="M72,29.5a6.5,6.5 0,1 0,0 13a6.5,6.5 0,1 0,0 -13"/>
+          +</vector>
+          --- /dev/null
+          +++ b/app/src/main/res/mipmap-anydpi/icon.xml
+          @@ -0,0 +1,4 @@
+          +<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+          + <background android:drawable="@android:color/white"/>
+          + <foreground android:drawable="@drawable/icon"/>
+          +</adaptive-icon>
+          --- a/settings.gradle
+          +++ b/settings.gradle
+          @@ -1,3 +1,3 @@
+           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          -rootProject.name='FieldCam'
+          +rootProject.name='hcam'
+           include ':app'
+          EOPATCH
+          cat > README.md <<'EOREADME'
+          # hcam
+
+          Perekam video ringan untuk Android 10 ke atas. Rekaman tetap berjalan saat layar terkunci atau aplikasi lain dibuka, dengan notifikasi yang selalu tampil. hcam tidak memakai izin internet dan tidak memerlukan pustaka pihak ketiga.
+
+          **[Unduh APK dari Releases](https://github.com/enggarhakim/FieldCam/releases)** · Versi terbaru: 1.0.0-rc5 (pra-rilis)
+
+          > Rekam hanya dengan sepengetahuan dan persetujuan orang yang direkam.
+
+          ## Fitur
+
+          - Kamera depan atau belakang, 720p atau Full HD, dengan atau tanpa suara.
+          - Satu berkas panjang per sesi, hingga 3,8 GB.
+          - Kontrol berhenti di aplikasi dan di notifikasi.
+          - Folder penyimpanan dapat dipilih di memori internal. Bawaannya `Movies/FieldCam`.
+          - Perkiraan sisa kapasitas rekam dan tombol untuk memutar klip terakhir.
+
+          ## Memasang
+
+          1. Unduh berkas `hcam-….apk` dari halaman Releases, lalu buka di ponsel.
+          2. Izinkan pemasangan dari sumber tersebut jika Android memintanya.
+          3. Jika muncul pesan aplikasi tidak terpasang karena konflik, versi lama (FieldCam atau TimeCam) ditandatangani dengan kunci lain. Salin dahulu video penting, hapus versi lama, lalu pasang lagi.
+
+          ## Merekam
+
+          1. Pilih kamera, resolusi dan suara. Aplikasi tidak menampilkan pratinjau, jadi uji posisi dengan klip pendek.
+          2. Tekan **Mulai merekam**. Berikan izin yang diminta, lalu tekan sekali lagi.
+          3. Tunggu status **Merekam** sebelum mengunci layar.
+          4. Tekan **Berhenti** di aplikasi atau notifikasi. Tunggu sampai penyimpanan selesai sebelum membuka atau menyalin video.
+
+          Agar sistem tidak menutup aplikasi, buka **Izin & baterai aplikasi** dan pilih baterai **Tanpa batas**. Nama menu berbeda di tiap merek. Langkah ini penting di iQOO dan OPPO.
+
+          ## Durasi rekaman
+
+          Sampai rc4, berkas diganti setiap sekitar 5 menit. Mulai rc5 berkas baru diganti saat mendekati 3,8 GB, karena format MP4 yang dipakai dibatasi 4 GB.
+
+          | Kualitas | Perkiraan durasi per berkas | Ruang per jam |
+          | --- | --- | --- |
+          | 720p | 2 jam | 1,8 GB |
+          | 1080p | 1 jam | 3,6 GB |
+
+          Setelah batas tercapai, perekaman dilanjutkan ke berkas berikutnya. Jeda singkat mungkin terjadi, bergantung pada perangkat.
+
+          **Risiko berkas panjang:** MP4 baru dapat diputar setelah rekaman ditutup dengan benar. Jika baterai habis atau aplikasi dihentikan paksa, seluruh berkas yang sedang direkam dapat hilang. Untuk peristiwa penting, hentikan dan mulai ulang secara berkala.
+
+          Rekaman berhenti sendiri jika:
+
+          - ruang tersisa 200 MB atau kurang;
+          - suhu ponsel kritis;
+          - notifikasi hcam dinonaktifkan;
+          - kamera diambil aplikasi lain atau izinnya dicabut.
+
+          ## Penyimpanan dan privasi
+
+          - Video disimpan sebagai MP4 tanpa enkripsi di memori internal. Kartu SD tidak didukung.
+          - Aplikasi galeri atau cadangan awan di ponsel dapat mengunggah video secara otomatis.
+          - Mengganti folder hanya berlaku untuk video baru. Video lama tidak dipindahkan atau dihapus.
+
+          ## Perubahan 1.0.0-rc5
+
+          - Nama menjadi hcam, dengan ikon lingkaran hitam dan titik merah. Berkas baru diawali `hcam_`.
+          - Batas 5 menit per berkas dihapus.
+          - CPU dijaga tetap aktif selama merekam saat layar mati.
+          - Sesi tidak lagi dihentikan hanya karena pemeriksaan satu klip gagal.
+          - Layar utama hanya menampilkan nomor versi.
+          - APK dibangun otomatis oleh GitHub Actions.
+
+          ID paket `id.enggar.fieldcam` dan folder bawaan tidak berubah. Riwayat versi lain ada di [Releases](https://github.com/enggarhakim/FieldCam/releases).
+
+          ## Status pengujian
+
+          Aturan penyimpanan, suhu, orientasi dan kelanjutan sesi diperiksa otomatis. Perekaman panjang **belum diuji di ponsel fisik**. Sebelum mengandalkannya, uji:
+
+          | Skenario | Yang diperiksa |
+          | --- | --- |
+          | 720p selama 30 menit, layar terkunci | Satu berkas utuh yang dapat diputar sampai akhir |
+          | 1080p dengan suara selama 30 menit | Sinkronisasi suara, orientasi dan suhu |
+          | 1080p lebih dari 70 menit | Rekaman berlanjut ke berkas kedua, catat jedanya |
+          | Buka aplikasi kamera lain saat merekam | Klip yang sudah direkam tersimpan |
+
+          ## Membangun dari kode sumber
+
+          Kebutuhan: JDK 17, Gradle 8.9 dan Android SDK 35 dengan `ANDROID_HOME` yang sudah diatur.
+
+          ```sh
+          javac -d build/check app/src/main/java/id/enggar/fieldcam/Policy.java PolicyTest.java
+          java -cp build/check id.enggar.fieldcam.PolicyTest
+          gradle :app:assembleDebug
+          ```
+
+          APK tersedia di `app/build/outputs/apk/debug/`. Tag `v*` membuat GitHub Actions membangun APK dan melampirkannya ke rilis.
+
+          Agar setiap versi dapat dipasang sebagai pembaruan, simpan kunci tanda tangan tetap di **Settings → Secrets and variables → Actions**: `HCAM_KEYSTORE_BASE64`, `HCAM_STORE_PASSWORD`, `HCAM_KEY_ALIAS` dan `HCAM_KEY_PASSWORD`. Tanpa secret ini, setiap build memakai kunci debug sementara yang berbeda. Jangan menyimpan kunci di repositori.
+
+          ## Referensi
+
+          Implementasi mandiri dengan referensi konsep [Hidden-Cam](https://github.com/Xphinx-X/Hidden-Cam) dan [HiddenCam](https://github.com/ofand04/HiddenCam).
+          EOREADME
+          patch -p1 < /tmp/c.patch
+          rm app/src/main/res/drawable/lens.xml
+          git add -A
+          git -c user.name=enggarhakim -c user.email=enggarhakim@users.noreply.github.com commit -m "Rename to hcam 1.0.0-rc5 with new icon and README"
+          git push
