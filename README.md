@@ -18,7 +18,7 @@ Perekam video ringan untuk Android 10 ke atas. Rekaman tetap berjalan saat layar
 
 1. Unduh [hcam.apk](https://github.com/enggarhakim/hCam/releases/latest/download/hcam.apk), lalu buka di ponsel.
 2. Izinkan pemasangan dari sumber tersebut jika Android memintanya.
-3. hcam memakai ID baru, jadi terpasang di samping FieldCam, TimeCam atau hcam rc5. Hapus aplikasi lama setelah hcam baru berjalan baik. Video lama di `Movies/FieldCam` tetap ada.
+3. Sejak 1.0.1 hcam memakai ID baru, jadi terpasang di samping hcam 1.0.0, hcam rc5, TimeCam atau FieldCam. Buka aplikasi lama sekali agar rekaman yang terputus dipulihkan, lalu hapus setelah hcam baru berjalan baik. Video lama tetap ada.
 4. Jika pembaruan berikutnya ditolak karena konflik tanda tangan, hapus hcam lalu pasang lagi. Video tidak ikut terhapus.
 
 ## Merekam
@@ -54,6 +54,10 @@ Rekaman berhenti sendiri dan tersimpan jika:
 - Video disimpan sebagai MP4 tanpa enkripsi di memori internal. Kartu SD tidak didukung.
 - Aplikasi galeri atau cadangan awan di ponsel dapat mengunggah video secara otomatis.
 - Mengganti folder hanya berlaku untuk video baru. Video lama tidak dipindahkan atau dihapus.
+
+## Perubahan 1.0.1
+
+- ID paket menjadi `id.nggr.hcam`. Cara merekam tidak berubah.
 
 ## Perubahan 1.0.0
 
