@@ -1,83 +1,100 @@
-# hcam
+<p align="center"><img src="docs/ikon.svg" width="96" alt="Ikon hcam"></p>
 
-Perekam video ringan untuk Android 10 ke atas. Rekaman tetap berjalan saat layar terkunci atau aplikasi lain dibuka, dengan notifikasi yang selalu tampil. hcam tidak memakai izin internet dan tidak memerlukan pustaka pihak ketiga.
+<h1 align="center">hcam</h1>
 
-**[Unduh APK terbaru](https://github.com/enggarhakim/hCam/releases/latest/download/hcam.apk)** · [Semua versi](https://github.com/enggarhakim/hCam/releases) · [Lisensi MIT](LICENSE)
+<p align="center"><b>Tekan rekam, kunci layarnya, dan hcam akan tetap merekam.</b></p>
 
-> Rekam hanya dengan sepengetahuan dan persetujuan orang yang direkam.
+<p align="center">
+<a href="https://github.com/enggarhakim/hCam/releases/latest/download/hcam.apk"><b>⬇ Unduh APK terbaru</b></a> ·
+<a href="https://github.com/enggarhakim/hCam/releases">Semua versi</a> ·
+<a href="LICENSE">Lisensi MIT</a>
+</p>
 
-## Fitur
+hcam adalah perekam video untuk Android 10 ke atas. Ukurannya hanya sekitar 50 KB, gratis, dan tidak meminta izin internet, jadi aplikasi ini tidak bisa mengirim video Anda ke mana pun.
 
-- Kamera depan atau belakang, 720p atau Full HD, dengan atau tanpa suara.
-- Satu berkas per sesi, tanpa batas durasi. Rekaman tidak hilang saat baterai habis atau aplikasi dihentikan paksa.
-- Kontrol berhenti di aplikasi dan di notifikasi.
-- Folder penyimpanan dapat dipilih di memori internal. Bawaannya `Movies/hCam`.
-- Perkiraan sisa kapasitas rekam dan tombol untuk memutar klip terakhir.
+> Rekamlah hanya jika orang yang direkam tahu dan setuju.
 
-## Memasang
+## Apa yang bisa dilakukan?
 
-1. Unduh [hcam.apk](https://github.com/enggarhakim/hCam/releases/latest/download/hcam.apk), lalu buka di ponsel.
-2. Izinkan pemasangan dari sumber tersebut jika Android memintanya.
-3. Sejak 1.0.1 hcam memakai ID baru, jadi terpasang di samping hcam 1.0.0, hcam rc5, TimeCam atau FieldCam. Buka aplikasi lama sekali agar rekaman yang terputus dipulihkan, lalu hapus setelah hcam baru berjalan baik. Video lama tetap ada.
-4. Jika pembaruan berikutnya ditolak karena konflik tanda tangan, hapus hcam lalu pasang lagi. Video tidak ikut terhapus.
+**Merekam saat layar mati.** Anda juga bisa membuka aplikasi lain sambil merekam. Notifikasinya selalu tampil, sehingga Anda tahu kapan hcam sedang bekerja.
 
-## Merekam
+**Menjaga video saat baterai habis.** Rekaman disimpan setiap sekitar 2 detik. Kalau ponsel tiba-tiba mati atau aplikasinya dihentikan paksa, yang hilang hanya beberapa detik terakhir.
 
-1. Pilih kamera, resolusi dan suara. Aplikasi tidak menampilkan pratinjau, jadi uji posisi dengan klip pendek.
-2. Tekan **Mulai merekam**. Berikan izin yang diminta, lalu tekan sekali lagi.
-3. Tunggu status **Merekam** sebelum mengunci layar.
-4. Tekan **Berhenti** di aplikasi atau notifikasi. Tunggu sampai penyimpanan selesai sebelum membuka atau menyalin video.
+**Merekam tanpa batas durasi.** Satu sesi menjadi satu video utuh, selama ruang penyimpanannya masih cukup. Perkiraan sisa waktunya tampil di layar utama.
 
-## Tetap merekam di latar belakang
+**Mengikuti pilihan Anda.** Pakai kamera depan atau belakang, 720p atau Full HD, dengan atau tanpa suara. Folder penyimpanannya pun bisa diganti.
 
-- Saat pertama kali merekam, hcam meminta izin baterai tanpa batas. Pilih **Izinkan**. Izin ini juga ada di tombol **Baterai**.
-- iQOO, vivo, OPPO dan beberapa merek lain punya pembatas tambahan. Buka **Izin aplikasi** → Baterai, lalu izinkan aktivitas latar belakang dan mulai otomatis. Jangan geser hcam dari daftar aplikasi terbaru.
-- Android hanya memberi kamera kepada satu aplikasi. Jika aplikasi kamera lain dibuka, hcam menunggu dan melanjutkan rekaman di berkas yang sama setelah kamera bebas. Suara tetap direkam selama sistem mengizinkan.
+## Cara memasang
 
-## Jika baterai habis atau aplikasi dihentikan paksa
+1. Buka [tautan ini](https://github.com/enggarhakim/hCam/releases/latest/download/hcam.apk) dari ponsel untuk mengunduh `hcam.apk`, lalu ketuk berkasnya.
+2. Android mungkin bertanya apakah Anda mengizinkan pemasangan dari sumber tersebut. Pilih izinkan.
 
-Video disimpan ke memori setiap sekitar 2 detik, jadi yang hilang hanya beberapa detik terakhir. Berkasnya langsung dapat diputar di banyak pemutar. Buka hcam sekali untuk melengkapi indeksnya, agar durasi dan geser waktu berfungsi di semua pemutar.
+Pernah memakai hcam 1.0.0, TimeCam, atau FieldCam? Versi baru ini akan terpasang sebagai aplikasi terpisah. Buka aplikasi lama sekali supaya rekaman yang sempat terputus dipulihkan, lalu hapus setelah hcam baru berjalan baik. Video lama Anda tetap ada.
 
-| Kualitas | Ruang per jam |
-| --- | --- |
-| 720p | 1,8 GB |
-| 1080p | 3,6 GB |
+## Cara merekam
 
-Rekaman berhenti sendiri dan tersimpan jika:
+1. Pilih kamera, kualitas gambar, dan suara.
+2. Tekan **Mulai merekam**. Pada pemakaian pertama, berikan izin yang diminta, lalu tekan sekali lagi.
+3. Tunggu sampai muncul tulisan **Merekam**. Setelah itu layar boleh dikunci.
+4. Kalau sudah selesai, tekan **Berhenti** di aplikasi atau di notifikasi. Tunggu sampai penyimpanannya selesai sebelum membuka atau menyalin video.
 
-- ruang tersisa 200 MB atau kurang;
-- suhu ponsel kritis;
-- notifikasi hcam dinonaktifkan.
+hcam tidak menampilkan gambar kamera di layar. Karena itu, buat dulu satu klip pendek untuk memeriksa arah kameranya, lalu lihat hasilnya lewat tombol **Putar terakhir**. Video tersimpan di `Movies/hCam`, kecuali Anda memilih folder lain. Folder baru hanya berlaku untuk rekaman berikutnya, jadi video lama tidak ikut berpindah.
 
-## Penyimpanan dan privasi
+## Supaya rekaman tidak berhenti di tengah jalan
 
-- Video disimpan sebagai MP4 tanpa enkripsi di memori internal. Kartu SD tidak didukung.
-- Aplikasi galeri atau cadangan awan di ponsel dapat mengunggah video secara otomatis.
-- Mengganti folder hanya berlaku untuk video baru. Video lama tidak dipindahkan atau dihapus.
+Saat pertama kali merekam, hcam akan meminta izin baterai tanpa batas. Pilih **Izinkan**. Kalau terlewat, izinnya masih bisa dibuka lewat tombol **Baterai**.
 
-## Perubahan 1.0.1
+Ponsel iQOO, vivo, OPPO, dan beberapa merek lain punya penghemat baterai tambahan yang bisa mematikan aplikasi. Buka **Izin aplikasi**, masuk ke Baterai, lalu izinkan aktivitas latar belakang dan mulai otomatis. Jangan geser hcam dari daftar aplikasi terbaru selama merekam.
 
-- ID paket menjadi `id.nggr.hcam`. Cara merekam tidak berubah.
+hcam juga akan berhenti sendiri dan menyimpan videonya jika ruang tersisa 200 MB, suhu ponsel sudah kritis, atau notifikasinya dimatikan.
 
-## Perubahan 1.0.0
+## Yang sering ditanyakan
 
-- Rekaman tidak lagi hilang saat baterai habis, aplikasi dihentikan paksa atau ponsel mati mendadak.
-- Tidak ada lagi pergantian berkas. Satu sesi menjadi satu video.
+**Berapa ruang yang dibutuhkan?**
+Sekitar 1,8 GB per jam untuk 720p dan 3,6 GB per jam untuk Full HD.
+
+**Bagaimana kalau saya membuka aplikasi kamera lain?**
+Android hanya memberikan kamera kepada satu aplikasi, jadi gambar di hcam akan terjeda. Setelah kameranya bebas, rekaman berlanjut di video yang sama. Suaranya tetap direkam selama Android mengizinkan.
+
+**Baterai habis saat merekam. Apa yang harus saya lakukan?**
+Videonya biasanya sudah bisa langsung diputar. Meski begitu, buka hcam sekali setelah ponsel menyala, karena aplikasi akan merapikan video yang terputus supaya durasinya benar dan bisa digeser di semua pemutar.
+
+**Apakah video saya aman?**
+hcam menyimpan video di memori internal ponsel sebagai MP4 biasa tanpa enkripsi, dan kartu SD belum didukung. Siapa pun yang bisa membuka ponsel Anda dapat memutarnya. Aplikasi galeri atau pencadangan awan juga mungkin mengunggahnya secara otomatis, jadi periksa pengaturannya.
+
+**Kenapa pembaruan ditolak karena konflik tanda tangan?**
+APK saat ini memakai kunci tanda tangan sementara. Hapus hcam, lalu pasang versi barunya. Video Anda tidak ikut terhapus.
+
+## Sudah diuji di mana?
+
+hcam 1.0.1 lulus uji di emulator Android 10 dan 14. Pengujiannya mencakup rekaman lebih dari 6 menit dengan layar mati dan mode hemat daya, membuka aplikasi kamera lain, menghentikan aplikasi secara paksa, sampai memutus daya. Rekamannya tetap ada di semua percobaan itu.
+
+**hcam belum diuji di ponsel fisik.** Sebelum dipakai untuk momen penting, coba dulu merekam 30 menit dengan layar terkunci di ponsel Anda. Kalau ada masalah, ceritakan di [Issues](https://github.com/enggarhakim/hCam/issues) beserta merek ponsel dan versi Androidnya.
+
+<details>
+<summary><b>Riwayat perubahan</b></summary>
+
+### 1.0.1
+
+- ID paket menjadi `id.nggr.hcam`. Cara merekamnya tidak berubah.
+
+### 1.0.0
+
+- Rekaman tidak lagi hilang saat baterai habis, aplikasi dihentikan paksa, atau ponsel mati mendadak.
+- Satu sesi menjadi satu video, tanpa pergantian berkas.
 - Rekaman berlanjut setelah aplikasi kamera lain ditutup.
-- Permintaan izin baterai tanpa batas langsung dari aplikasi.
-- Tampilan lebih ringkas, tetap tanpa pratinjau kamera.
-- ID paket menjadi `id.enggar.hcam` dan folder bawaan menjadi `Movies/hCam`.
+- Izin baterai tanpa batas bisa diminta langsung dari aplikasi.
+- Tampilannya lebih ringkas.
+- ID paket menjadi `id.enggar.hcam` dan folder bawaannya menjadi `Movies/hCam`.
 
-Riwayat versi lain ada di [Releases](https://github.com/enggarhakim/hCam/releases).
+Versi sebelumnya ada di [Releases](https://github.com/enggarhakim/hCam/releases).
 
-## Status pengujian
+</details>
 
-- **Android 10 dan 14 (emulator):** sudah diuji merekam lebih dari 6 menit dengan pindah aplikasi, layar mati dan mode hemat daya, membuka aplikasi kamera lain, mematikan paksa aplikasi, dan memutus daya. Rekaman tetap tersedia di semua skenario.
-- **Ponsel fisik:** belum diuji. Pembatas baterai buatan vivo dan OPPO tidak ada di emulator. Uji rekaman 30 menit dengan layar terkunci sebelum mengandalkan aplikasi ini.
+<details>
+<summary><b>Untuk pengembang: membangun dari kode sumber</b></summary>
 
-## Membangun dari kode sumber
-
-Kebutuhan: JDK 17, Gradle 8.9 dan Android SDK 35 dengan `ANDROID_HOME` yang sudah diatur. `mp4-test.sh` memerlukan ffmpeg.
+hcam ditulis dengan Java tanpa pustaka pihak ketiga. Untuk membangunnya, siapkan JDK 17, Gradle 8.9, dan Android SDK 35 dengan `ANDROID_HOME` yang sudah diatur. `mp4-test.sh` juga memerlukan ffmpeg.
 
 ```sh
 javac -d build/check app/src/main/java/id/enggar/hcam/Policy.java PolicyTest.java
@@ -86,14 +103,12 @@ sh mp4-test.sh
 gradle :app:assembleRelease
 ```
 
-APK tersedia di `app/build/outputs/apk/release/app-release.apk`. Saat merilis, unggah berkas ini ke halaman rilis dengan nama `hcam.apk`.
+Hasilnya ada di `app/build/outputs/apk/release/app-release.apk`. Saat merilis, unggah berkas ini dengan nama `hcam.apk` supaya tautan unduh di atas tetap berfungsi.
 
-Agar setiap versi dapat dipasang sebagai pembaruan, pakai satu kunci tanda tangan tetap melalui variabel lingkungan `HCAM_KEYSTORE` (lokasi berkas kunci), `HCAM_STORE_PASSWORD`, `HCAM_KEY_ALIAS` dan `HCAM_KEY_PASSWORD`. Tanpa variabel ini, build memakai kunci debug di komputer tersebut. Jangan menyimpan kunci di repositori.
+Untuk memakai kunci tanda tangan sendiri, isi variabel lingkungan `HCAM_KEYSTORE` (lokasi berkas kunci), `HCAM_STORE_PASSWORD`, `HCAM_KEY_ALIAS`, dan `HCAM_KEY_PASSWORD`. Tanpa variabel ini, APK ditandatangani dengan kunci debug di komputer Anda. Jangan menyimpan kunci di repositori.
 
-## Referensi
-
-Implementasi mandiri dengan referensi konsep [Hidden-Cam](https://github.com/Xphinx-X/Hidden-Cam) dan [HiddenCam](https://github.com/ofand04/HiddenCam).
+</details>
 
 ## Lisensi
 
-[MIT](LICENSE) © 2026 Enggar Hakim. Bebas dipakai, diubah dan disebarkan asal pemberitahuan hak cipta tetap disertakan.
+hcam dibuat oleh Enggar Hakim dengan [lisensi MIT](LICENSE). Silakan dipakai, diubah, dan dibagikan, asalkan pemberitahuan hak ciptanya tetap disertakan. Konsepnya terinspirasi dari [Hidden-Cam](https://github.com/Xphinx-X/Hidden-Cam) dan [HiddenCam](https://github.com/ofand04/HiddenCam), sedangkan kodenya dibuat secara mandiri.
