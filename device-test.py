@@ -32,14 +32,8 @@ def screen():
 
 
 def tap(text):
-    for _ in range(10):
-        m = re.search(r'text="' + text + r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen())
-        if m:
-            a, b, c, d = map(int, m.groups())
-            sh(f'input tap {(a + c) // 2} {(b + d) // 2}')
-            return
-        time.sleep(1)
-    raise SystemExit('Tidak ada: ' + text)
+    a, b, c, d = next(box for label, box in layout if label.startswith(text))
+    sh(f'input tap {(a + c) // 2} {(b + d) // 2}')
 
 
 def app():
@@ -115,9 +109,11 @@ subprocess.run('adb exec-out screencap -p > hasil/dialog.png', shell=True)
 sh(f'dumpsys deviceidle whitelist +{APP}')
 app()
 subprocess.run('adb exec-out screencap -p > hasil/layar.png', shell=True)
-say('Layar ' + sh('wm size') + ': ' + ' | '.join(
-    a + ' ' + b for a, b in re.findall(r' text="([^"]+)"[^>]*bounds="([^"]+)"', screen())))
-tap('Rekam suara[^"]*')  # Android 10 adds OFF to the text.
+# The running clock can keep uiautomator from reading the screen, so read the fixed layout once.
+layout = [(t, tuple(map(int, box))) for t, *box in re.findall(
+    r' text="([^"]+)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen())]
+say(f'Layar {sh("wm size")}: {layout}')
+tap('Rekam suara')
 
 say('1. Pindah aplikasi, layar mati dan hemat daya, lebih dari 6 menit')
 name, t0 = start()
@@ -131,7 +127,7 @@ while time.time() - t0 < 375:
 sh('dumpsys deviceidle unforce; settings put global low_power 0; dumpsys battery reset')
 app()
 length = time.time() - t0
-tap('Berhenti')
+tap('Mulai merekam')  # The same button stops.
 time.sleep(5)
 good &= check(name, '1-panjang.mp4', length - 3, True)
 
@@ -145,7 +141,7 @@ sh('input keyevent KEYCODE_HOME')
 time.sleep(20)
 app()
 length = time.time() - t0
-tap('Berhenti')
+tap('Mulai merekam')  # The same button stops.
 time.sleep(4)
 good &= check(name, '2-kamera-lain.mp4', length - 4, True)
 
