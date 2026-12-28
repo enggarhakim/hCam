@@ -72,16 +72,18 @@ def check(name, local, least, whole):
     info = json.loads(subprocess.run(
         ['ffprobe', '-v', 'error', '-show_streams', '-show_packets', '-of', 'json', path],
         capture_output=True, text=True).stdout)
-    errors = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-f', 'null', '-'],
+    errors = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-fps_mode', 'passthrough',
+                             '-enc_time_base', '-1', '-f', 'null', '-'],
                             capture_output=True, text=True).stderr.strip()
-    ends, frames, gap = [], 0, 0
+    ends, frames, gap, rising = [], 0, 0, True
     for s in info.get('streams', []):
         t = [float(p['pts_time']) for p in info['packets'] if p['stream_index'] == s['index']]
         ends.append(t[-1])
+        rising &= all(b > a for a, b in zip(t, t[1:]))
         if s['codec_type'] == 'video':
             frames, gap = len(t), max(b - a for a, b in zip(t, t[1:]))
     complete = open(path, 'rb').read(40)[36:40] == b'mdat'
-    ok = len(ends) == 2 and min(ends) >= least and (complete or not whole) and (not errors or not whole)
+    ok = len(ends) == 2 and min(ends) >= least and rising and (not whole or complete and not errors)
     say(f'{"LULUS" if ok else "GAGAL"} {local}: video/suara sampai {ends} dtk, minimal {least:.0f}, '
         f'{frames} frame, jeda terpanjang {gap:.2f} dtk, indeks lengkap: {complete} {errors[:300]}')
     os.remove(path)
@@ -115,7 +117,7 @@ app()
 subprocess.run('adb exec-out screencap -p > hasil/layar.png', shell=True)
 say('Layar ' + sh('wm size') + ': ' + ' | '.join(
     a + ' ' + b for a, b in re.findall(r' text="([^"]+)"[^>]*bounds="([^"]+)"', screen())))
-tap('Rekam suara')
+tap('Rekam suara[^"]*')  # Android 10 adds OFF to the text.
 
 say('1. Pindah aplikasi, layar mati dan hemat daya, lebih dari 6 menit')
 name, t0 = start()
@@ -138,7 +140,7 @@ name, t0 = start()
 time.sleep(10)
 sh('am start -a android.media.action.STILL_IMAGE_CAMERA')
 time.sleep(15)
-say('   ' + ' '.join(re.findall(r'(?:Menunggu kamera|● Merekam)', sh('dumpsys notification --noredact | grep -a "hcam •"'))[:1]))
+say('   ' + ' '.join(re.findall(r'(?:Menunggu kamera|● Merekam)', sh('dumpsys notification --noredact | grep -a hcam'))[:1]))
 sh('input keyevent KEYCODE_HOME')
 time.sleep(20)
 app()
