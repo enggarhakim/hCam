@@ -1,7 +1,7 @@
 """Records on an emulator, interrupts it in several ways and checks every video with ffmpeg."""
 import json, os, re, subprocess, time
 
-APP, DIR = 'id.enggar.hcam', '/sdcard/Movies/hCam'
+APP, DIR = 'id.nggr.hcam', '/sdcard/Movies/hCam'
 os.makedirs('hasil', exist_ok=True)
 log = open('hasil/log.txt', 'w')
 
@@ -23,12 +23,13 @@ def sh(command, wait=60):
 
 def screen():
     for _ in range(15):
-        sh('uiautomator dump /data/local/tmp/ui.xml')
+        reply = sh('uiautomator dump /data/local/tmp/ui.xml')
         xml = sh('cat /data/local/tmp/ui.xml; rm -f /data/local/tmp/ui.xml')
         if '<node' in xml:
             return xml
         time.sleep(1)
-    raise SystemExit('Layar tidak terbaca')
+    say(f'Layar tidak terbaca: {reply[-500:]}')
+    return ''
 
 
 def tap(text):
@@ -38,7 +39,7 @@ def tap(text):
 
 def app():
     sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
-    sh(f'am start -W -n {APP}/.Main')
+    sh(f'am start -W -n {APP}/id.enggar.hcam.Main')
     time.sleep(2)
 
 
@@ -113,6 +114,10 @@ subprocess.run('adb exec-out screencap -p > hasil/layar.png', shell=True)
 layout = [(t, tuple(map(int, box))) for t, *box in re.findall(
     r' text="([^"]+)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen())]
 say(f'Layar {sh("wm size")}: {layout}')
+if not layout:
+    # Same screen size and layout on every test device, measured on Android 14.
+    layout = [('Mulai merekam', (0, 188, 320, 242)), ('Rekam suara', (0, 324, 320, 351))]
+    say('Memakai posisi tombol dari Android 14')
 tap('Rekam suara')
 
 say('1. Pindah aplikasi, layar mati dan hemat daya, lebih dari 6 menit')
