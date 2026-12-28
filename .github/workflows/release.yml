@@ -1,0 +1,57 @@
+name: Build dan rilis hcam
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Uji aturan
+        run: |
+          javac -d build/check app/src/main/java/id/enggar/fieldcam/Policy.java PolicyTest.java
+          java -cp build/check id.enggar.fieldcam.PolicyTest
+      - name: Build APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.HCAM_KEYSTORE_BASE64 }}
+          HCAM_STORE_PASSWORD: ${{ secrets.HCAM_STORE_PASSWORD }}
+          HCAM_KEY_ALIAS: ${{ secrets.HCAM_KEY_ALIAS }}
+          HCAM_KEY_PASSWORD: ${{ secrets.HCAM_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/hcam.jks"
+            export HCAM_KEYSTORE="$RUNNER_TEMP/hcam.jks"
+          fi
+          gradle :app:assembleDebug
+          version=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" app/build.gradle)
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/hcam-$version.apk"
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hcam-apk
+          path: dist/
+      - name: Terbitkan rilis
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          sed -n '/^## Memasang/,/^## Merekam/p;/^## Perubahan/,/^## Status/p' README.md |
+            grep -v -e '^## Merekam' -e '^## Status' > "$RUNNER_TEMP/notes.md"
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --prerelease --title "hcam ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release upload "$TAG" dist/* --clobber
