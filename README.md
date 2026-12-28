@@ -18,7 +18,7 @@ Perekam video ringan untuk Android 10 ke atas. Rekaman tetap berjalan saat layar
 
 1. Unduh [hcam.apk](https://github.com/enggarhakim/hCam/releases/latest/download/hcam.apk), lalu buka di ponsel.
 2. Izinkan pemasangan dari sumber tersebut jika Android memintanya.
-3. hcam memakai ID baru, jadi terpasang di samping FieldCam, TimeCam atau hcam rc5. Hapus aplikasi lama setelah hcam baru berjalan baik. Video lama di `Movies/FieldCam` tetap ada.
+3. Sejak 1.0.1 hcam memakai ID baru, jadi terpasang di samping hcam 1.0.0, hcam rc5, TimeCam atau FieldCam. Buka aplikasi lama sekali agar rekaman yang terputus dipulihkan, lalu hapus setelah hcam baru berjalan baik. Video lama tetap ada.
 4. Jika pembaruan berikutnya ditolak karena konflik tanda tangan, hapus hcam lalu pasang lagi. Video tidak ikut terhapus.
 
 ## Merekam
@@ -55,6 +55,10 @@ Rekaman berhenti sendiri dan tersimpan jika:
 - Aplikasi galeri atau cadangan awan di ponsel dapat mengunggah video secara otomatis.
 - Mengganti folder hanya berlaku untuk video baru. Video lama tidak dipindahkan atau dihapus.
 
+## Perubahan 1.0.1
+
+- ID paket menjadi `id.nggr.hcam`. Cara merekam tidak berubah.
+
 ## Perubahan 1.0.0
 
 - Rekaman tidak lagi hilang saat baterai habis, aplikasi dihentikan paksa atau ponsel mati mendadak.
@@ -68,8 +72,7 @@ Riwayat versi lain ada di [Releases](https://github.com/enggarhakim/hCam/release
 
 ## Status pengujian
 
-- **Android 14 (emulator):** sudah diuji merekam lebih dari 6 menit dengan pindah aplikasi, layar mati dan mode hemat daya, membuka aplikasi kamera lain, mematikan paksa aplikasi, dan memutus daya. Rekaman tetap tersedia di semua skenario.
-- **Android 10:** aplikasi dapat dipasang dan dibuka, tetapi perekaman belum diuji.
+- **Android 10 dan 14 (emulator):** sudah diuji merekam lebih dari 6 menit dengan pindah aplikasi, layar mati dan mode hemat daya, membuka aplikasi kamera lain, mematikan paksa aplikasi, dan memutus daya. Rekaman tetap tersedia di semua skenario.
 - **Ponsel fisik:** belum diuji. Pembatas baterai buatan vivo dan OPPO tidak ada di emulator. Uji rekaman 30 menit dengan layar terkunci sebelum mengandalkan aplikasi ini.
 
 ## Membangun dari kode sumber
