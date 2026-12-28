@@ -56,6 +56,7 @@ public class Capture extends Service {
   static volatile Uri latest;
   long opening;
   boolean saveError;
+  PowerManager.WakeLock wake;
   static final String PREFS = "session";
 
   String guard(Context c) {
@@ -91,7 +92,7 @@ public class Capture extends Service {
             PendingIntent.FLAG_IMMUTABLE);
     return new Notification.Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.status)
-        .setContentTitle("TimeCam • " + message)
+        .setContentTitle("hcam • " + message)
         .setContentText(mic ? "Kamera dan mikrofon" : "Kamera tanpa audio")
         .setCategory(Notification.CATEGORY_SERVICE)
         .setUsesChronometer(since > 0)
@@ -114,9 +115,13 @@ public class Capture extends Service {
   public void onCreate() {
     super.onCreate();
     channel(this);
-    thread = new HandlerThread("TimeCam");
+    thread = new HandlerThread("hcam");
     thread.start();
     worker = new Handler(thread.getLooper());
+    wake =
+        getSystemService(PowerManager.class)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hcam:recording");
+    wake.setReferenceCounted(false);
   }
 
   public int onStartCommand(Intent i, int flags, int id) {
@@ -143,6 +148,8 @@ public class Capture extends Service {
       if (mic && Build.VERSION.SDK_INT >= 30)
         type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
       startForeground(7, notice(), type);
+      // Keep the CPU running with the screen off. Released in end().
+      wake.acquire();
       worker.post(() -> openCamera(i.getIntExtra("rotation", 0)));
     } catch (Exception e) {
       worker.post(() -> end("Periksa izin kamera dan mikrofon"));
@@ -229,7 +236,7 @@ public class Capture extends Service {
       };
 
   Uri createItem() throws Exception {
-    String name = "TimeCam_" + System.currentTimeMillis() + "_" + (count + 1) + ".mp4";
+    String name = "hcam_" + System.currentTimeMillis() + "_" + (count + 1) + ".mp4";
     if (tree != null) return Destination.create(getContentResolver(), tree, name);
     ContentValues v = new ContentValues();
     v.put("relative_path", "Movies/FieldCam");
@@ -277,13 +284,14 @@ public class Capture extends Service {
       publish(previous);
     } else if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED) {
       // Some devices stop at the size limit despite the queued output.
-      // Only continue a user-started session with a valid completed file.
+      // Continue a user-started session. A bad clip is reported when the session ends.
       message = "Mengganti klip…";
       int before = count;
       closeWriter();
       String issue = guard(this);
-      if (!Policy.continueClip(stopRequested, camera != null, count > before, issue)) {
-        end(stopRequested ? "Sesi selesai" : issue != null ? issue : "Periksa klip terakhir");
+      if (count == before) saveError = true;
+      if (!Policy.continueClip(stopRequested, camera != null, issue)) {
+        end(stopRequested ? "Sesi selesai" : issue != null ? issue : "Kamera terputus");
         return;
       }
       opening = SystemClock.elapsedRealtime();
@@ -314,7 +322,7 @@ public class Capture extends Service {
       r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
       r.setVideoEncodingBitRate(Policy.rate(actualHeight));
       r.setOnInfoListener(this::onInfo);
-      r.setMaxFileSize(Policy.limit(actualHeight));
+      r.setMaxFileSize(Policy.CLIP_LIMIT);
       r.setVideoFrameRate(30);
       r.setVideoSize(size.getWidth(), size.getHeight());
       r.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
@@ -486,6 +494,7 @@ public class Capture extends Service {
     if (saveError || (had && count == before)) reason += " • Periksa klip terakhir";
     message = reason;
     getSharedPreferences(PREFS, 0).edit().putBoolean("inProgress", false).apply();
+    if (wake.isHeld()) wake.release();
     stopForeground(STOP_FOREGROUND_REMOVE);
     if (!"Sesi selesai".equals(reason) && visible(this)) {
       try {
@@ -500,7 +509,7 @@ public class Capture extends Service {
                 8,
                 new Notification.Builder(this, CHANNEL)
                     .setSmallIcon(R.drawable.status)
-                    .setContentTitle("TimeCam berhenti")
+                    .setContentTitle("hcam berhenti")
                     .setContentText(reason)
                     .setContentIntent(open)
                     .setAutoCancel(true)
