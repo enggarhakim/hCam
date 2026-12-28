@@ -68,9 +68,9 @@ Riwayat versi lain ada di [Releases](https://github.com/enggarhakim/hCam/release
 
 ## Status pengujian
 
-Setiap perubahan diuji otomatis di emulator Android 10 dan 14: merekam lebih dari 6 menit dengan pindah aplikasi, layar mati dan mode hemat daya, membuka aplikasi kamera lain, mematikan paksa aplikasi, dan memutus daya. Setiap video diperiksa dengan ffmpeg.
-
-**Belum diuji di ponsel fisik.** Pembatas baterai buatan vivo dan OPPO tidak ada di emulator. Uji rekaman 30 menit dengan layar terkunci sebelum mengandalkan aplikasi ini.
+- **Android 14 (emulator):** sudah diuji merekam lebih dari 6 menit dengan pindah aplikasi, layar mati dan mode hemat daya, membuka aplikasi kamera lain, mematikan paksa aplikasi, dan memutus daya. Rekaman tetap tersedia di semua skenario.
+- **Android 10:** aplikasi dapat dipasang dan dibuka, tetapi perekaman belum diuji.
+- **Ponsel fisik:** belum diuji. Pembatas baterai buatan vivo dan OPPO tidak ada di emulator. Uji rekaman 30 menit dengan layar terkunci sebelum mengandalkan aplikasi ini.
 
 ## Membangun dari kode sumber
 
@@ -83,9 +83,9 @@ sh mp4-test.sh
 gradle :app:assembleRelease
 ```
 
-APK tersedia di `app/build/outputs/apk/release/`. Tag seperti `v1.0.1` membuat GitHub Actions membangun APK dan menerbitkannya sebagai rilis terbaru. Tag dengan akhiran, seperti `v1.1.0-rc1`, menjadi pra-rilis.
+APK tersedia di `app/build/outputs/apk/release/app-release.apk`. Saat merilis, unggah berkas ini ke halaman rilis dengan nama `hcam.apk`.
 
-Agar setiap versi dapat dipasang sebagai pembaruan, simpan kunci tanda tangan tetap di **Settings → Secrets and variables → Actions**: `HCAM_KEYSTORE_BASE64`, `HCAM_STORE_PASSWORD`, `HCAM_KEY_ALIAS` dan `HCAM_KEY_PASSWORD`. Tanpa secret ini, setiap build memakai kunci debug sementara yang berbeda. Jangan menyimpan kunci di repositori.
+Agar setiap versi dapat dipasang sebagai pembaruan, pakai satu kunci tanda tangan tetap melalui variabel lingkungan `HCAM_KEYSTORE` (lokasi berkas kunci), `HCAM_STORE_PASSWORD`, `HCAM_KEY_ALIAS` dan `HCAM_KEY_PASSWORD`. Tanpa variabel ini, build memakai kunci debug di komputer tersebut. Jangan menyimpan kunci di repositori.
 
 ## Referensi
 
