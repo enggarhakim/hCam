@@ -69,7 +69,9 @@ APK saat ini memakai kunci tanda tangan sementara. Hapus hcam, lalu pasang versi
 
 hcam 1.0.1 lulus uji di emulator Android 10 dan 14. Pengujiannya mencakup rekaman lebih dari 6 menit dengan layar mati dan mode hemat daya, membuka aplikasi kamera lain, menghentikan aplikasi secara paksa, sampai memutus daya. Rekamannya tetap ada di semua percobaan itu.
 
-**hcam belum diuji di ponsel fisik.** Sebelum dipakai untuk momen penting, coba dulu merekam 30 menit dengan layar terkunci di ponsel Anda. Kalau ada masalah, ceritakan di [Issues](https://github.com/enggarhakim/hCam/issues) beserta merek ponsel dan versi Androidnya.
+**Di ponsel fisik, hcam 1.0.1 sudah berhasil diuji di OPPO dengan Android 17.** Rekaman 30 menit atau lebih dengan layar terkunci tersimpan utuh, bisa diputar sampai akhir, dan suaranya ikut terekam.
+
+Ponsel merek lain belum diuji, dan pengaturan baterainya bisa berbeda. Sebelum dipakai untuk momen penting, coba dulu merekam 30 menit dengan layar terkunci di ponsel Anda. Kalau ada masalah, ceritakan di [Issues](https://github.com/enggarhakim/hCam/issues) beserta merek ponsel dan versi Androidnya.
 
 <details>
 <summary><b>Riwayat perubahan</b></summary>
