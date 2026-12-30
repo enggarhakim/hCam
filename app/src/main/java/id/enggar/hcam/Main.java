@@ -16,7 +16,7 @@ public class Main extends Activity {
   Button action, play;
   Switch sound, full, front;
   Button folder;
-  TextView destination;
+  TextView destination, history;
   static final int PICK = 45, POWER = 46;
   boolean asked;
   Handler clock = new Handler(Looper.getMainLooper());
@@ -93,6 +93,7 @@ public class Main extends Activity {
     super.onCreate(state);
     Capture.channel(this);
     SharedPreferences prefs = getSharedPreferences(Capture.PREFS, 0);
+    if (!Capture.active) Capture.log = prefs.getString("log", "");
     Capture.recover(getApplicationContext());
     if (!Capture.active && !Destination.internal(Destination.load(this))) {
       Destination.choose(this, null);
@@ -115,7 +116,7 @@ public class Main extends Activity {
               dp(14) + i.getSystemWindowInsetBottom());
           return i;
         });
-    add(new TextView(this), "hcam", 22, WHITE, 0);
+    add(new TextView(this), Capture.NAME, 22, WHITE, 0);
     add(new TextView(this), version(), 12, GRAY, 0);
     status = add(new TextView(this), "", 15, GREEN, 12);
     time = add(new TextView(this), "00:00:00", 38, WHITE, 0);
@@ -160,10 +161,12 @@ public class Main extends Activity {
     showFolder();
     add(
         new TextView(this),
-        "Rekam dengan persetujuan orang yang direkam. Video tidak dienkripsi.",
+        "Video tidak dienkripsi.",
         12,
         GRAY,
         4);
+    history = add(new TextView(this), "", 11, GRAY, 14);
+    history.setTextIsSelectable(true);
   }
 
   void playLast() {
@@ -243,7 +246,7 @@ public class Main extends Activity {
     try {
       startActivity(intent);
     } catch (Exception e) {
-      Toast.makeText(this, "Buka Setelan → Aplikasi → hcam", Toast.LENGTH_LONG).show();
+      Toast.makeText(this, "Buka Setelan → Aplikasi → " + Capture.NAME, Toast.LENGTH_LONG).show();
     }
   }
 
@@ -307,6 +310,8 @@ public class Main extends Activity {
             sound.setChecked(Capture.mic);
             full.setChecked(Capture.hd);
           }
+          String log = Capture.log.isEmpty() ? "" : "Catatan sesi terakhir\n" + Capture.log;
+          if (!log.contentEquals(history.getText())) history.setText(log);
           status.setText(Capture.message);
           status.setTextColor(live ? 0xffff8679 : GREEN);
           long t =
