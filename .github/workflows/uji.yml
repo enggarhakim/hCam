@@ -1,0 +1,366 @@
+name: Uji zxcvasdf
+
+on:
+  push:
+    branches: [dev-1.0.2]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: APK lama untuk pembanding
+        run: |
+          mkdir -p dist/lama dist/baru
+          git fetch -q origin main && git worktree add -q ../lama origin/main
+          (cd ../lama && gradle :app:assembleRelease)
+          cp ../lama/app/build/outputs/apk/release/app-release.apk dist/lama/hcam.apk
+      - name: Terapkan perubahan 1.0.2
+        run: |
+          if grep -q zxcvasdf app/src/main/AndroidManifest.xml; then exit 0; fi
+          cat > /tmp/c.patch <<'EOPATCH'
+          --- a/app/build.gradle
+          +++ b/app/build.gradle
+          @@ -8,4 +8,4 @@ android {
+             targetSdk 35
+          -  versionCode 8
+          -  versionName '1.0.1'
+          +  versionCode 9
+          +  versionName '1.0.2'
+            }
+          --- a/app/src/main/AndroidManifest.xml
+          +++ b/app/src/main/AndroidManifest.xml
+          @@ -11,3 +11,3 @@
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+          - <application android:label="hcam" android:icon="@mipmap/icon" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+          + <application android:label="zxcvasdf" android:icon="@mipmap/icon" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+            <activity android:name=".Main" android:exported="true">
+          --- a/app/src/main/java/id/enggar/hcam/Capture.java
+          +++ b/app/src/main/java/id/enggar/hcam/Capture.java
+          @@ -28,2 +28,5 @@ public class Capture extends Service {
+             static final String CHANNEL = "capture";
+          +  static final String NAME = "zxcvasdf";
+          +  static final int PATIENCE = 8000; // Milliseconds without a picture or an answer from the camera.
+          +  static volatile String log = "";
+           
+          @@ -51,2 +54,4 @@ public class Capture extends Service {
+             boolean connecting;
+          +  int attempt, heat;
+          +  long asked, pictured;
+             MediaCodec encoder;
+          @@ -99,3 +104,3 @@ public class Capture extends Service {
+                   .setSmallIcon(R.drawable.status)
+          -        .setContentTitle("hcam • " + message)
+          +        .setContentTitle(NAME + " • " + message)
+                   .setContentText(mic ? "Kamera dan mikrofon" : "Kamera tanpa audio")
+          @@ -122,3 +127,3 @@ public class Capture extends Service {
+               channel(this);
+          -    thread = new HandlerThread("hcam");
+          +    thread = new HandlerThread(NAME);
+               thread.start();
+          @@ -147,2 +152,5 @@ public class Capture extends Service {
+               message = "Menyiapkan kamera…";
+          +    log = "";
+          +    heat = 0;
+          +    note(lens() + " • Android " + Build.VERSION.RELEASE + " • " + Build.MANUFACTURER + " " + Build.MODEL);
+               active = true;
+          @@ -209,4 +217,7 @@ public class Capture extends Service {
+             void connect() {
+          -    if (finished || connecting || camera != null) return;
+          +    long now = SystemClock.elapsedRealtime();
+          +    if (finished || camera != null || (connecting && now - asked < PATIENCE)) return;
+               connecting = true;
+          +    asked = now;
+          +    int mine = ++attempt; // Late answers to an older attempt are ignored.
+               try {
+          @@ -217,4 +228,3 @@ public class Capture extends Service {
+                           public void onOpened(CameraDevice d) {
+          -                  connecting = false;
+          -                  if (finished) {
+          +                  if (finished || mine != attempt) {
+                               d.close();
+          @@ -222,3 +232,5 @@ public class Capture extends Service {
+                             }
+          +                  connecting = false;
+                             camera = d;
+          +                  pictured = SystemClock.elapsedRealtime();
+                             stream(d);
+          @@ -227,3 +239,4 @@ public class Capture extends Service {
+                           public void onDisconnected(CameraDevice d) {
+          -                  lost(d);
+          +                  if (mine == attempt) lost(d, "diambil alih sistem atau aplikasi lain");
+          +                  else d.close();
+                           }
+          @@ -231,3 +244,4 @@ public class Capture extends Service {
+                           public void onError(CameraDevice d, int code) {
+          -                  lost(d);
+          +                  if (mine == attempt) lost(d, "galat " + code);
+          +                  else d.close();
+                           }
+          @@ -235,3 +249,3 @@ public class Capture extends Service {
+                         worker);
+          -    } catch (CameraAccessException | SecurityException | IllegalArgumentException e) {
+          +    } catch (Exception e) {
+                 connecting = false; // The periodic check tries again.
+          @@ -253,5 +267,6 @@ public class Capture extends Service {
+                           if (since == 0) since = SystemClock.elapsedRealtime();
+          +                note("Kamera tersambung");
+                           say("● Merekam • " + lens() + " • " + size.getHeight() + "p");
+                         } catch (Exception e) {
+          -                lost(d);
+          +                lost(d, "sesi " + e);
+                         }
+          @@ -260,3 +275,3 @@ public class Capture extends Service {
+                       public void onConfigureFailed(CameraCaptureSession s) {
+          -              lost(d);
+          +              if (camera == d) lost(d, "sesi ditolak");
+                       }
+          @@ -265,3 +280,3 @@ public class Capture extends Service {
+               } catch (Exception e) {
+          -      lost(d);
+          +      lost(d, "sesi " + e);
+               }
+          @@ -270,3 +285,3 @@ public class Capture extends Service {
+             /** The file stays open, so recording continues in it when the camera is free again. */
+          -  void lost(CameraDevice d) {
+          +  void lost(CameraDevice d, String why) {
+               connecting = false;
+          @@ -276,6 +291,8 @@ public class Capture extends Service {
+               }
+          -    if (finished || (camera != null && camera != d)) return;
+          +    if (finished) return;
+          +    // Refused retries have no camera yet. Only a camera that was working is worth a note.
+          +    if (camera != null) note("Kamera terputus: " + why);
+               camera = null;
+               session = null;
+          -    if (since > 0) say("Menunggu kamera • dipakai aplikasi lain");
+          +    if (since > 0) say("Menunggu kamera • menyambung ulang");
+             }
+          @@ -287,2 +304,23 @@ public class Capture extends Service {
+           
+          +  /** Remembers what happened in this session, also when the process is killed. */
+          +  void note(String event) {
+          +    long t = since > 0 ? (SystemClock.elapsedRealtime() - since) / 1000 : 0;
+          +    note(this, String.format(Locale.US, "%02d:%02d:%02d ", t / 3600, t / 60 % 60, t % 60) + event);
+          +  }
+          +
+          +  static void note(Context c, String line) {
+          +    String all = log.isEmpty() ? line : log + "\n" + line;
+          +    log = all.length() > 3000 ? all.substring(all.indexOf('\n', all.length() - 3000) + 1) : all;
+          +    c.getSharedPreferences(PREFS, 0).edit().putString("log", log).commit();
+          +  }
+          +
+          +  /** What the system says about the end of the previous process. */
+          +  static String exit(Context c) {
+          +    if (Build.VERSION.SDK_INT < 30) return "";
+          +    List<ApplicationExitInfo> last =
+          +        c.getSystemService(ActivityManager.class).getHistoricalProcessExitReasons(null, 0, 1);
+          +    if (last.isEmpty()) return "";
+          +    return " (kode " + last.get(0).getReason() + ", " + last.get(0).getDescription() + ")";
+          +  }
+          +
+             Runnable check =
+          @@ -300,2 +338,8 @@ public class Capture extends Service {
+                     }
+          +          int now = getSystemService(PowerManager.class).getCurrentThermalStatus();
+          +          if (now != heat) note("Suhu tingkat " + now);
+          +          heat = now;
+          +          // Some front cameras go silent without reporting an error. Open them again.
+          +          if (camera != null && SystemClock.elapsedRealtime() - pictured > PATIENCE)
+          +            lost(camera, "tidak mengirim gambar");
+                     connect();
+          @@ -306,3 +350,3 @@ public class Capture extends Service {
+             Uri createItem() throws Exception {
+          -    String name = "hcam_" + System.currentTimeMillis() + ".mp4";
+          +    String name = NAME + "_" + System.currentTimeMillis() + ".mp4";
+               if (tree != null) return Destination.create(getContentResolver(), tree, name);
+          @@ -365,2 +409,3 @@ public class Capture extends Service {
+                 try {
+          +        if (i.size > 0) pictured = SystemClock.elapsedRealtime();
+                   if (file != null && i.size > 0 && (i.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+          @@ -374,3 +419,4 @@ public class Capture extends Service {
+                   end("Penyimpanan gagal");
+          -      } catch (IllegalStateException e) {
+          +      } catch (RuntimeException e) {
+          +        note("Perekam: " + e);
+                   end("Gangguan perekam video");
+          @@ -380,2 +426,3 @@ public class Capture extends Service {
+               public void onError(MediaCodec c, MediaCodec.CodecException e) {
+          +      note("Perekam: " + e.getErrorCode() + " " + e.getDiagnosticInfo());
+                 if (!e.isTransient()) end("Gangguan perekam video");
+          @@ -457,2 +504,3 @@ public class Capture extends Service {
+                   // Video goes on without sound.
+          +        worker.post(() -> note("Suara berhenti: " + e));
+                 } finally {
+          @@ -474,2 +522,3 @@ public class Capture extends Service {
+               finished = true;
+          +    note(reason);
+               worker.removeCallbacks(check);
+          @@ -514,3 +563,3 @@ public class Capture extends Service {
+                             .setSmallIcon(R.drawable.status)
+          -                  .setContentTitle("hcam berhenti")
+          +                  .setContentTitle(NAME + " berhenti")
+                             .setContentText(reason)
+          @@ -547,2 +596,4 @@ public class Capture extends Service {
+               message = "Memulihkan rekaman terakhir…";
+          +    log = c.getSharedPreferences(PREFS, 0).getString("log", "");
+          +    note(c, "Aplikasi dihentikan dari luar" + exit(c));
+               new Thread(
+          --- a/app/src/main/java/id/enggar/hcam/Main.java
+          +++ b/app/src/main/java/id/enggar/hcam/Main.java
+          @@ -18,3 +18,3 @@ public class Main extends Activity {
+             Button folder;
+          -  TextView destination;
+          +  TextView destination, history;
+             static final int PICK = 45, POWER = 46;
+          @@ -95,2 +95,3 @@ public class Main extends Activity {
+               SharedPreferences prefs = getSharedPreferences(Capture.PREFS, 0);
+          +    if (!Capture.active) Capture.log = prefs.getString("log", "");
+               Capture.recover(getApplicationContext());
+          @@ -117,3 +118,3 @@ public class Main extends Activity {
+                   });
+          -    add(new TextView(this), "hcam", 22, WHITE, 0);
+          +    add(new TextView(this), Capture.NAME, 22, WHITE, 0);
+               add(new TextView(this), version(), 12, GRAY, 0);
+          @@ -162,3 +163,3 @@ public class Main extends Activity {
+                   new TextView(this),
+          -        "Rekam dengan persetujuan orang yang direkam. Video tidak dienkripsi.",
+          +        "Video tidak dienkripsi.",
+                   12,
+          @@ -166,2 +167,4 @@ public class Main extends Activity {
+                   4);
+          +    history = add(new TextView(this), "", 11, GRAY, 14);
+          +    history.setTextIsSelectable(true);
+             }
+          @@ -245,3 +248,3 @@ public class Main extends Activity {
+               } catch (Exception e) {
+          -      Toast.makeText(this, "Buka Setelan → Aplikasi → hcam", Toast.LENGTH_LONG).show();
+          +      Toast.makeText(this, "Buka Setelan → Aplikasi → " + Capture.NAME, Toast.LENGTH_LONG).show();
+               }
+          @@ -309,2 +312,4 @@ public class Main extends Activity {
+                     }
+          +          String log = Capture.log.isEmpty() ? "" : "Catatan sesi terakhir\n" + Capture.log;
+          +          if (!log.contentEquals(history.getText())) history.setText(log);
+                     status.setText(Capture.message);
+          EOPATCH
+          patch -p1 --no-backup-if-mismatch < /tmp/c.patch
+          sed -i 's/Ikon hcam/Ikon zxcvasdf/' docs/ikon.svg
+          sed -i 's/grep -a hcam/grep -a zxcvasdf/' device-test.py
+          python3 - <<'EOPY'
+          import re
+          L = open('README.md').read().split('\n')
+          for i, l in enumerate(L):
+              if i + 1 in (32, 70, 72, 81, 90, 102, 103, 108): continue
+              L[i] = re.sub(r'(?<![\w./`-])hcam(?![\w./`-])', 'zxcvasdf', l)
+          s = '\n'.join(L)
+          def swap(a, b):
+              global s
+              assert s.count(a) == 1, a
+              s = s.replace(a, b)
+          swap('Pernah memakai hcam 1.0.0,', 'Pernah memakai hcam 1.0.1? Aplikasinya sama, hanya namanya yang baru. Hapus hcam dulu, lalu pasang zxcvasdf. Video Anda tidak ikut terhapus.\n\nPernah memakai hcam 1.0.0,')
+          swap('setelah hcam baru berjalan', 'setelah zxcvasdf berjalan')
+          swap('### 1.0.1\n', '''### 1.0.2
+
+          - Nama aplikasi menjadi zxcvasdf. Folder bawaannya tetap `Movies/hCam`.
+          - Kamera yang berhenti mengirim gambar tanpa melaporkan galat kini dibuka ulang, dan rekaman berlanjut di video yang sama.
+          - Layar utama menampilkan catatan sesi terakhir, termasuk kapan dan kenapa rekaman terputus.
+
+          ### 1.0.1
+          ''')
+          open('README.md', 'w').write(s)
+          EOPY
+      - name: Uji aturan dan penulis MP4
+        run: |
+          javac -d build/check app/src/main/java/id/enggar/hcam/Policy.java PolicyTest.java
+          java -cp build/check id.enggar.hcam.PolicyTest
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          sh mp4-test.sh
+      - name: APK baru
+        run: |
+          gradle :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk dist/baru/hcam.apk
+          sha256sum dist/*/hcam.apk
+      - name: Simpan kode
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add README.md app docs device-test.py
+          git diff --cached --quiet && exit 0
+          git commit -q -m 'zxcvasdf 1.0.2: nama baru dan kamera tersambung lagi saat gambar berhenti'
+          git push origin HEAD:dev-1.0.2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: dist/
+
+  uji:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {apk: lama, api: 34, uji: camera-test.py depan}
+          - {apk: lama, api: 34, uji: camera-test.py belakang}
+          - {apk: baru, api: 34, uji: camera-test.py depan}
+          - {apk: baru, api: 34, uji: camera-test.py belakang}
+          - {apk: baru, api: 36, uji: camera-test.py depan}
+          - {apk: baru, api: 36, uji: camera-test.py belakang}
+          - {apk: baru, api: 29, uji: device-test.py}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev-1.0.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: dist
+      - name: Siapkan
+        run: |
+          cp dist/${{ matrix.apk }}/hcam.apk hcam.apk
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: python3 ${{ matrix.uji }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hasil-${{ matrix.apk }}-api${{ matrix.api }}-${{ strategy.job-index }}
+          path: hasil/
+
+  kumpul:
+    needs: uji
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/hasil
+      - name: Taruh hasil di branch sementara
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -q --orphan hasil-uji && git rm -rfq .
+          cp -r /tmp/hasil/* . && git add -Af . && git commit -q -m 'Hasil uji sementara'
+          git push -f origin hasil-uji
