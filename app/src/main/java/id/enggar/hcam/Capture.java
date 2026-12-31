@@ -26,6 +26,14 @@ public class Capture extends Service {
   static volatile long since;
   static volatile String message = "Siap merekam";
   static final String CHANNEL = "capture";
+  static final String NAME = "zxcvasdf";
+  static final int PATIENCE = 8000; // Milliseconds without a picture or an answer from the camera.
+  static volatile String log = "";
+
+  /** The name the user chose. The system settings always show NAME. */
+  static String name(Context c) {
+    return c.getSharedPreferences(PREFS, 0).getString("name", NAME);
+  }
 
   static long free() {
     return Environment.getExternalStorageDirectory().getUsableSpace();
@@ -49,6 +57,8 @@ public class Capture extends Service {
   CameraCaptureSession session;
   String cameraId;
   boolean connecting;
+  int attempt, heat;
+  long asked, pictured;
   MediaCodec encoder;
   Surface surface;
   Sound sound;
@@ -97,7 +107,7 @@ public class Capture extends Service {
             PendingIntent.FLAG_IMMUTABLE);
     return new Notification.Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.status)
-        .setContentTitle("hcam • " + message)
+        .setContentTitle(name(this) + " • " + message)
         .setContentText(mic ? "Kamera dan mikrofon" : "Kamera tanpa audio")
         .setCategory(Notification.CATEGORY_SERVICE)
         .setUsesChronometer(since > 0)
@@ -120,7 +130,7 @@ public class Capture extends Service {
   public void onCreate() {
     super.onCreate();
     channel(this);
-    thread = new HandlerThread("hcam");
+    thread = new HandlerThread(NAME);
     thread.start();
     worker = new Handler(thread.getLooper());
     wake =
@@ -145,6 +155,9 @@ public class Capture extends Service {
     lastDuration = 0;
     opening = SystemClock.elapsedRealtime();
     message = "Menyiapkan kamera…";
+    log = "";
+    heat = 0;
+    note(lens() + " • Android " + Build.VERSION.RELEASE + " • " + Build.MANUFACTURER + " " + Build.MODEL);
     active = true;
     try {
       int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
@@ -207,33 +220,39 @@ public class Capture extends Service {
 
   /** Opens the camera, also again after another app has used it. */
   void connect() {
-    if (finished || connecting || camera != null) return;
+    long now = SystemClock.elapsedRealtime();
+    if (finished || camera != null || (connecting && now - asked < PATIENCE)) return;
     connecting = true;
+    asked = now;
+    int mine = ++attempt; // Late answers to an older attempt are ignored.
     try {
       getSystemService(CameraManager.class)
           .openCamera(
               cameraId,
               new CameraDevice.StateCallback() {
                 public void onOpened(CameraDevice d) {
-                  connecting = false;
-                  if (finished) {
+                  if (finished || mine != attempt) {
                     d.close();
                     return;
                   }
+                  connecting = false;
                   camera = d;
+                  pictured = SystemClock.elapsedRealtime();
                   stream(d);
                 }
 
                 public void onDisconnected(CameraDevice d) {
-                  lost(d);
+                  if (mine == attempt) lost(d, "diambil alih sistem atau aplikasi lain");
+                  else d.close();
                 }
 
                 public void onError(CameraDevice d, int code) {
-                  lost(d);
+                  if (mine == attempt) lost(d, "galat " + code);
+                  else d.close();
                 }
               },
               worker);
-    } catch (CameraAccessException | SecurityException | IllegalArgumentException e) {
+    } catch (Exception e) {
       connecting = false; // The periodic check tries again.
     }
   }
@@ -251,38 +270,62 @@ public class Capture extends Service {
               try {
                 s.setRepeatingRequest(request.build(), null, worker);
                 if (since == 0) since = SystemClock.elapsedRealtime();
+                note("Kamera tersambung");
                 say("● Merekam • " + lens() + " • " + size.getHeight() + "p");
               } catch (Exception e) {
-                lost(d);
+                lost(d, "sesi " + e);
               }
             }
 
             public void onConfigureFailed(CameraCaptureSession s) {
-              lost(d);
+              if (camera == d) lost(d, "sesi ditolak");
             }
           },
           worker);
     } catch (Exception e) {
-      lost(d);
+      lost(d, "sesi " + e);
     }
   }
 
   /** The file stays open, so recording continues in it when the camera is free again. */
-  void lost(CameraDevice d) {
+  void lost(CameraDevice d, String why) {
     connecting = false;
     try {
       d.close();
     } catch (Exception ignored) {
     }
-    if (finished || (camera != null && camera != d)) return;
+    if (finished) return;
+    // Refused retries have no camera yet. Only a camera that was working is worth a note.
+    if (camera != null) note("Kamera terputus: " + why);
     camera = null;
     session = null;
-    if (since > 0) say("Menunggu kamera • dipakai aplikasi lain");
+    if (since > 0) say("Menunggu kamera • menyambung ulang");
   }
 
   void say(String text) {
     message = text;
     getSystemService(NotificationManager.class).notify(7, notice());
+  }
+
+  /** Remembers what happened in this session, also when the process is killed. */
+  void note(String event) {
+    long t = since > 0 ? (SystemClock.elapsedRealtime() - since) / 1000 : 0;
+    note(this, String.format(Locale.US, "%02d:%02d:%02d ", t / 3600, t / 60 % 60, t % 60) + event);
+  }
+
+  static void note(Context c, String line) {
+    String all = log.isEmpty() ? line : log + "\n" + line;
+    log = all.length() > 3000 ? all.substring(all.indexOf('\n', all.length() - 3000) + 1) : all;
+    c.getSharedPreferences(PREFS, 0).edit().putString("log", log).commit();
+  }
+
+  /** What the system says about the end of the previous process. */
+  static String exit(Context c) {
+    if (Build.VERSION.SDK_INT < 30) return "";
+    List<ApplicationExitInfo> last =
+        c.getSystemService(ActivityManager.class).getHistoricalProcessExitReasons(null, 0, 1);
+    if (last.isEmpty()) return "";
+    return " (kode " + last.get(0).getReason() + ", " + last.get(0).getDescription() + ")";
   }
 
   Runnable check =
@@ -298,13 +341,19 @@ public class Capture extends Service {
             end("Kamera tidak merespons");
             return;
           }
+          int now = getSystemService(PowerManager.class).getCurrentThermalStatus();
+          if (now != heat) note("Suhu tingkat " + now);
+          heat = now;
+          // Some front cameras go silent without reporting an error. Open them again.
+          if (camera != null && SystemClock.elapsedRealtime() - pictured > PATIENCE)
+            lost(camera, "tidak mengirim gambar");
           connect();
           worker.postDelayed(this, 3000);
         }
       };
 
   Uri createItem() throws Exception {
-    String name = "hcam_" + System.currentTimeMillis() + ".mp4";
+    String name = NAME + "_" + System.currentTimeMillis() + ".mp4";
     if (tree != null) return Destination.create(getContentResolver(), tree, name);
     ContentValues v = new ContentValues();
     v.put("relative_path", "Movies/hCam");
@@ -363,6 +412,7 @@ public class Capture extends Service {
     public void onOutputBufferAvailable(MediaCodec c, int index, MediaCodec.BufferInfo i) {
       if (finished) return;
       try {
+        if (i.size > 0) pictured = SystemClock.elapsedRealtime();
         if (file != null && i.size > 0 && (i.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
           ByteBuffer b = c.getOutputBuffer(index);
           b.position(i.offset).limit(i.offset + i.size);
@@ -372,12 +422,14 @@ public class Capture extends Service {
         c.releaseOutputBuffer(index, false);
       } catch (IOException e) {
         end("Penyimpanan gagal");
-      } catch (IllegalStateException e) {
+      } catch (RuntimeException e) {
+        note("Perekam: " + e);
         end("Gangguan perekam video");
       }
     }
 
     public void onError(MediaCodec c, MediaCodec.CodecException e) {
+      note("Perekam: " + e.getErrorCode() + " " + e.getDiagnosticInfo());
       if (!e.isTransient()) end("Gangguan perekam video");
     }
   }
@@ -455,6 +507,7 @@ public class Capture extends Service {
         }
       } catch (Exception e) {
         // Video goes on without sound.
+        worker.post(() -> note("Suara berhenti: " + e));
       } finally {
         source.release();
         codec.release();
@@ -472,6 +525,7 @@ public class Capture extends Service {
   void end(String reason) {
     if (finished) return;
     finished = true;
+    note(reason);
     worker.removeCallbacks(check);
     if (since > 0) lastDuration = SystemClock.elapsedRealtime() - since;
     message = "Menyimpan…";
@@ -512,7 +566,7 @@ public class Capture extends Service {
               8,
               new Notification.Builder(this, CHANNEL)
                   .setSmallIcon(R.drawable.status)
-                  .setContentTitle("hcam berhenti")
+                  .setContentTitle(name(this) + " berhenti")
                   .setContentText(reason)
                   .setContentIntent(open)
                   .setAutoCancel(true)
@@ -545,6 +599,8 @@ public class Capture extends Service {
     if (active || recovering || value == null) return;
     recovering = true;
     message = "Memulihkan rekaman terakhir…";
+    log = c.getSharedPreferences(PREFS, 0).getString("log", "");
+    note(c, "Aplikasi dihentikan dari luar" + exit(c));
     new Thread(
             () -> {
               Uri u = Uri.parse(value);

@@ -54,7 +54,7 @@ def start():
     for _ in range(30):
         time.sleep(1)
         new = files() - before
-        if new and '● Merekam' in sh('dumpsys notification --noredact | grep -a hcam'):
+        if new and '● Merekam' in sh('dumpsys notification --noredact | grep -a zxcvasdf'):
             return new.pop(), time.time()
     adb('exec-out', 'true')
     say(sh('logcat -d -t 300')[-6000:])
@@ -116,9 +116,9 @@ layout = [(t, tuple(map(int, box))) for t, *box in re.findall(
 say(f'Layar {sh("wm size")}: {layout}')
 if not layout:
     # Same screen size and layout on every test device, measured on Android 14.
-    layout = [('Mulai merekam', (0, 188, 320, 242)), ('Rekam suara', (0, 324, 320, 351))]
+    layout = [('Mulai merekam', (0, 188, 320, 242)), ('Tanpa suara', (0, 324, 320, 351))]
     say('Memakai posisi tombol dari Android 14')
-tap('Rekam suara')
+tap('Tanpa suara')
 
 say('1. Pindah aplikasi, layar mati dan hemat daya, lebih dari 6 menit')
 name, t0 = start()
@@ -141,7 +141,7 @@ name, t0 = start()
 time.sleep(10)
 sh('am start -a android.media.action.STILL_IMAGE_CAMERA')
 time.sleep(15)
-say('   ' + ' '.join(re.findall(r'(?:Menunggu kamera|● Merekam)', sh('dumpsys notification --noredact | grep -a hcam'))[:1]))
+say('   ' + ' '.join(re.findall(r'(?:Menunggu kamera|● Merekam)', sh('dumpsys notification --noredact | grep -a zxcvasdf'))[:1]))
 sh('input keyevent KEYCODE_HOME')
 time.sleep(20)
 app()
