@@ -30,6 +30,11 @@ public class Capture extends Service {
   static final int PATIENCE = 8000; // Milliseconds without a picture or an answer from the camera.
   static volatile String log = "";
 
+  /** The name the user chose. The system settings always show NAME. */
+  static String name(Context c) {
+    return c.getSharedPreferences(PREFS, 0).getString("name", NAME);
+  }
+
   static long free() {
     return Environment.getExternalStorageDirectory().getUsableSpace();
   }
@@ -102,7 +107,7 @@ public class Capture extends Service {
             PendingIntent.FLAG_IMMUTABLE);
     return new Notification.Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.status)
-        .setContentTitle(NAME + " • " + message)
+        .setContentTitle(name(this) + " • " + message)
         .setContentText(mic ? "Kamera dan mikrofon" : "Kamera tanpa audio")
         .setCategory(Notification.CATEGORY_SERVICE)
         .setUsesChronometer(since > 0)
@@ -561,7 +566,7 @@ public class Capture extends Service {
               8,
               new Notification.Builder(this, CHANNEL)
                   .setSmallIcon(R.drawable.status)
-                  .setContentTitle(NAME + " berhenti")
+                  .setContentTitle(name(this) + " berhenti")
                   .setContentText(reason)
                   .setContentIntent(open)
                   .setAutoCancel(true)

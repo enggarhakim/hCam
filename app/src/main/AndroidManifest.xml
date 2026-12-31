@@ -10,9 +10,13 @@
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
  <application android:label="zxcvasdf" android:icon="@mipmap/icon" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
- <activity android:name=".Main" android:exported="true">
+ <activity android:name=".Main" android:exported="true"/>
+ <activity-alias android:name=".Original" android:targetActivity=".Main" android:icon="@mipmap/icon" android:exported="true">
  <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
- </activity>
+ </activity-alias>
+ <activity-alias android:name=".Card" android:targetActivity=".Main" android:icon="@mipmap/card" android:enabled="false" android:exported="true">
+ <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+ </activity-alias>
  <service android:name=".Capture" android:foregroundServiceType="camera|microphone" android:exported="false"/>
  </application>
 </manifest>

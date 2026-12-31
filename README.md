@@ -24,6 +24,8 @@ zxcvasdf adalah perekam video untuk Android 10 ke atas. Ukurannya hanya sekitar 
 
 **Mengikuti pilihan Anda.** Pakai kamera depan atau belakang, 720p atau Full HD, dengan atau tanpa suara. Folder penyimpanannya pun bisa diganti.
 
+**Nama dan ikon sendiri.** Tombol **Ganti nama** mengubah nama di aplikasi, notifikasi, dan pintasan layar utama. Tombol **Ganti ikon** menyediakan ikon original dan kartu. Daftar aplikasi dan Setelan tetap menampilkan nama zxcvasdf, karena Android tidak mengizinkan nama itu diubah setelah aplikasi dipasang.
+
 ## Cara memasang
 
 1. Buka [tautan ini](https://github.com/enggarhakim/hCam/releases/latest/download/hcam.apk) dari ponsel untuk mengunduh `hcam.apk`, lalu ketuk berkasnya.
@@ -71,6 +73,8 @@ APK saat ini memakai kunci tanda tangan sementara. Hapus zxcvasdf, lalu pasang v
 
 hcam 1.0.1 lulus uji di emulator Android 10 dan 14. Pengujiannya mencakup rekaman lebih dari 6 menit dengan layar mati dan mode hemat daya, membuka aplikasi kamera lain, menghentikan aplikasi secara paksa, sampai memutus daya. Rekamannya tetap ada di semua percobaan itu.
 
+Versi 1.0.2 juga lulus rekaman 9 menit dengan kamera depan dan belakang di emulator Android 14 dan 16, termasuk saat kameranya direbut aplikasi lain atau drivernya mati. Kamera depan di ponsel fisik masih perlu diuji ulang.
+
 **Di ponsel fisik, hcam 1.0.1 sudah berhasil diuji di OPPO dengan Android 17.** Rekaman 30 menit atau lebih dengan layar terkunci tersimpan utuh, bisa diputar sampai akhir, dan suaranya ikut terekam.
 
 Ponsel merek lain belum diuji, dan pengaturan baterainya bisa berbeda. Sebelum dipakai untuk momen penting, coba dulu merekam 30 menit dengan layar terkunci di ponsel Anda. Kalau ada masalah, ceritakan di [Issues](https://github.com/enggarhakim/hCam/issues) beserta merek ponsel dan versi Androidnya.
@@ -82,6 +86,8 @@ Ponsel merek lain belum diuji, dan pengaturan baterainya bisa berbeda. Sebelum d
 
 - Nama aplikasi menjadi zxcvasdf. Folder bawaannya tetap `Movies/hCam`.
 - Kamera yang berhenti mengirim gambar tanpa melaporkan galat kini dibuka ulang, dan rekaman berlanjut di video yang sama.
+- Sakelar kualitas dan suara kini menyebutkan pilihan yang sedang aktif, seperti sakelar kamera.
+- Nama dan ikon aplikasi bisa diganti dari layar utama.
 - Layar utama menampilkan catatan sesi terakhir, termasuk kapan dan kenapa rekaman terputus.
 
 ### 1.0.1

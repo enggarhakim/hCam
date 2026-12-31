@@ -2,6 +2,11 @@ package id.enggar.hcam;
 
 import android.app.*;
 import android.content.*;
+import android.content.pm.PackageManager;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.Icon;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.*;
@@ -12,8 +17,9 @@ import java.util.*;
 
 public class Main extends Activity {
   LinearLayout panel;
-  TextView status, time, info;
+  TextView title, status, time, info;
   Button action, play;
+  Button[] look;
   Switch sound, full, front;
   Button folder;
   TextView destination, history;
@@ -50,6 +56,19 @@ public class Main extends Activity {
     tint(b, 0xff213748);
     b.setOnClickListener(listener);
     return b;
+  }
+
+  /** A switch that always names the current choice. */
+  Switch toggle(String off, String on, String key, int margin) {
+    SharedPreferences prefs = getSharedPreferences(Capture.PREFS, 0);
+    Switch s = add(new Switch(this), off, 15, WHITE, margin);
+    s.setOnCheckedChangeListener(
+        (v, yes) -> {
+          v.setText(yes ? on : off);
+          prefs.edit().putBoolean(key, yes).apply();
+        });
+    s.setChecked(prefs.getBoolean(key, false));
+    return s;
   }
 
   /** Two small buttons side by side. */
@@ -116,7 +135,7 @@ public class Main extends Activity {
               dp(14) + i.getSystemWindowInsetBottom());
           return i;
         });
-    add(new TextView(this), Capture.NAME, 22, WHITE, 0);
+    title = add(new TextView(this), Capture.name(this), 22, WHITE, 0);
     add(new TextView(this), version(), 12, GRAY, 0);
     status = add(new TextView(this), "", 15, GREEN, 12);
     time = add(new TextView(this), "00:00:00", 38, WHITE, 0);
@@ -129,19 +148,9 @@ public class Main extends Activity {
               if (Capture.active) startService(new Intent(this, Capture.class).setAction("STOP"));
               else begin();
             });
-    front = add(new Switch(this), "Kamera belakang", 15, WHITE, 12);
-    front.setOnCheckedChangeListener(
-        (v, on) -> {
-          front.setText(on ? "Kamera depan" : "Kamera belakang");
-          prefs.edit().putBoolean("front", on).apply();
-        });
-    front.setChecked(prefs.getBoolean("front", false));
-    full = add(new Switch(this), "Full HD 1080p", 15, WHITE, 8);
-    full.setChecked(prefs.getBoolean("hd", false));
-    full.setOnCheckedChangeListener((v, on) -> prefs.edit().putBoolean("hd", on).apply());
-    sound = add(new Switch(this), "Rekam suara", 15, WHITE, 8);
-    sound.setChecked(prefs.getBoolean("audio", false));
-    sound.setOnCheckedChangeListener((v, on) -> prefs.edit().putBoolean("audio", on).apply());
+    front = toggle("Kamera belakang", "Kamera depan", "front", 12);
+    full = toggle("Kualitas HD 720p", "Kualitas Full HD 1080p", "hd", 8);
+    sound = toggle("Tanpa suara", "Dengan suara", "audio", 8);
     Button[] row = pair("Folder", v -> chooseFolder(), "Putar terakhir", v -> playLast());
     folder = row[0];
     play = row[1];
@@ -157,6 +166,7 @@ public class Main extends Activity {
                 new Intent(
                     Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.parse("package:" + getPackageName()))));
+    look = pair("Ganti nama", v -> rename(), "Ganti ikon", v -> chooseIcon());
     destination = add(new TextView(this), "", 12, GRAY, 10);
     showFolder();
     add(
@@ -167,6 +177,107 @@ public class Main extends Activity {
         4);
     history = add(new TextView(this), "", 11, GRAY, 14);
     history.setTextIsSelectable(true);
+  }
+
+  /** The launcher's own label is fixed at build time, so a new name goes on a home screen shortcut. */
+  void rename() {
+    if (Capture.active) return;
+    EditText field = new EditText(this);
+    field.setSingleLine();
+    field.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(20)});
+    field.setText(Capture.name(this));
+    field.selectAll();
+    new AlertDialog.Builder(this)
+        .setTitle("Nama aplikasi")
+        .setMessage("Dipakai di aplikasi, notifikasi, dan pintasan layar utama.")
+        .setView(field)
+        .setNegativeButton("Batal", null)
+        .setPositiveButton(
+            "Simpan",
+            (d, w) -> {
+              String name = field.getText().toString().trim();
+              if (name.isEmpty()) name = Capture.NAME;
+              getSharedPreferences(Capture.PREFS, 0).edit().putString("name", name).apply();
+              title.setText(name);
+              shortcut(true);
+            })
+        .show();
+  }
+
+  static final int[] ICONS = {R.mipmap.icon, R.mipmap.card};
+
+  int icon() {
+    return getSharedPreferences(Capture.PREFS, 0).getInt("icon", 0);
+  }
+
+  void chooseIcon() {
+    if (Capture.active) return;
+    ArrayAdapter<String> list =
+        new ArrayAdapter<String>(
+            this, android.R.layout.select_dialog_item, new String[] {"Original", "Kartu"}) {
+          public View getView(int i, View old, ViewGroup parent) {
+            TextView v = (TextView) super.getView(i, old, parent);
+            Drawable d = getDrawable(ICONS[i]);
+            d.setBounds(0, 0, dp(44), dp(44));
+            v.setCompoundDrawablesRelative(d, null, null, null);
+            v.setCompoundDrawablePadding(dp(14));
+            return v;
+          }
+        };
+    new AlertDialog.Builder(this)
+        .setTitle("Ikon aplikasi")
+        .setAdapter(list, (d, i) -> setIcon(i))
+        .setNegativeButton("Batal", null)
+        .show();
+  }
+
+  void setIcon(int chosen) {
+    if (Capture.active || chosen == icon()) return;
+    getSharedPreferences(Capture.PREFS, 0).edit().putInt("icon", chosen).commit();
+    // Turn the new launcher entry on first, so the app never disappears from the launcher.
+    launcher(chosen, true);
+    shortcut(false);
+    Toast.makeText(this, "Ikon diganti. Layar utama mungkin perlu beberapa detik.", 1).show();
+    launcher(1 - chosen, false);
+  }
+
+  /** The two launcher entries in the manifest, in the order of ICONS. */
+  ComponentName entry(int i) {
+    return new ComponentName(
+        getPackageName(), i == 0 ? "id.enggar.hcam.Original" : "id.enggar.hcam.Card");
+  }
+
+  void launcher(int i, boolean on) {
+    getPackageManager()
+        .setComponentEnabledSetting(
+            entry(i),
+            on
+                ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP);
+  }
+
+  /** Updates the home screen shortcut, or offers to add it when there is none yet. */
+  void shortcut(boolean offer) {
+    ShortcutManager manager = getSystemService(ShortcutManager.class);
+    ShortcutInfo info =
+        new ShortcutInfo.Builder(this, "main")
+            .setShortLabel(Capture.name(this))
+            .setIcon(Icon.createWithResource(this, ICONS[icon()]))
+            .setIntent(new Intent(this, Main.class).setAction(Intent.ACTION_MAIN))
+            .setActivity(entry(icon()))
+            .build();
+    try {
+      for (ShortcutInfo old : manager.getPinnedShortcuts()) {
+        if (!old.getId().equals("main")) continue;
+        manager.updateShortcuts(Collections.singletonList(info));
+        return;
+      }
+      if (offer && manager.isRequestPinShortcutSupported())
+        manager.requestPinShortcut(info, null);
+    } catch (IllegalArgumentException | IllegalStateException e) {
+      Toast.makeText(this, "Pintasan layar utama tidak dapat diubah", 1).show();
+    }
   }
 
   void playLast() {
@@ -303,6 +414,10 @@ public class Main extends Activity {
           folder.setAlpha(live ? .4f : 1);
           front.setEnabled(!live);
           folder.setEnabled(!live);
+          for (Button b : look) {
+            b.setEnabled(!live);
+            b.setAlpha(live ? .4f : 1);
+          }
           if (live) front.setChecked(Capture.front);
           sound.setEnabled(!live);
           full.setEnabled(!live);

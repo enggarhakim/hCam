@@ -131,7 +131,7 @@ sh(f'dumpsys deviceidle whitelist +{APP}')
 app()
 layout = boxes()
 button = layout['Mulai merekam']
-tap(layout['Rekam suara'])
+tap(layout.get('Tanpa suara') or layout['Rekam suara'])  # The second label is from 1.0.1.
 if LENS == 'Depan':
     tap(layout['Kamera belakang'])
 good = True

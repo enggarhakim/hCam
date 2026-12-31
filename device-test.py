@@ -116,9 +116,9 @@ layout = [(t, tuple(map(int, box))) for t, *box in re.findall(
 say(f'Layar {sh("wm size")}: {layout}')
 if not layout:
     # Same screen size and layout on every test device, measured on Android 14.
-    layout = [('Mulai merekam', (0, 188, 320, 242)), ('Rekam suara', (0, 324, 320, 351))]
+    layout = [('Mulai merekam', (0, 188, 320, 242)), ('Tanpa suara', (0, 324, 320, 351))]
     say('Memakai posisi tombol dari Android 14')
-tap('Rekam suara')
+tap('Tanpa suara')
 
 say('1. Pindah aplikasi, layar mati dan hemat daya, lebih dari 6 menit')
 name, t0 = start()
